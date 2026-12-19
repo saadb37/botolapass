@@ -40,7 +40,7 @@ botolapass/
 ```bash
 cd server
 npm install
-cp .env.example .env
+cp .env.example .env   # then fill MONGO_URI / secrets
 npm run dev
 ```
 
