@@ -1,8 +1,78 @@
 @import "tailwindcss";
+@import "@fontsource/poppins/latin-400.css";
+@import "@fontsource/poppins/latin-600.css";
+@import "@fontsource/poppins/latin-700.css";
+@import "@fontsource/poppins/latin-800.css";
+@import "@fontsource/poppins/latin-700-italic.css";
+@import "@fontsource/poppins/latin-800-italic.css";
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
 
-body {
-  margin: 0;
-  font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  background: #f7f7f5;
-  color: #1a1a1a;
+@theme {
+  --color-night-950: #0A131D;
+  --color-night-900: #0E1824;
+  --color-night-800: #152333;
+  --color-night-700: #1E3045;
+
+  --color-gold-300: #F1D98A;
+  --color-gold-400: #E8C56A;
+  --color-gold-500: #D4A94F;
+  --color-gold-600: #B08437;
+
+  --color-muted: #9FB0C3;
+  --color-emerald-500: #1F9D6B;
+  --color-danger: #E5484D;
+  --color-warning: #F5A524;
+
+  --font-display: "Poppins", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    background: var(--color-night-950);
+    color: #FFFFFF;
+    min-width: 320px;
+  }
+  * { border-color: var(--color-night-700); }
+  a { color: inherit; text-decoration: none; }
+  ::selection { background: #D4A94F; color: #0A131D; }
+}
+
+@utility text-gold-gradient {
+  background: linear-gradient(135deg, #F1D98A 0%, #D4A94F 50%, #B08437 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
+}
+@utility bg-gold-gradient {
+  background: linear-gradient(135deg, #F1D98A 0%, #D4A94F 45%, #B08437 100%);
+}
+@utility ring-gold {
+  --tw-ring-color: #D4A94F;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; } to { opacity: 1; }
+}
+.animate-fade-up { animation: fade-up .6s ease-out both; }
+.animate-fade-in { animation: fade-in .5s ease-out both; }
+.delay-100 { animation-delay: .1s; }
+.delay-200 { animation-delay: .2s; }
+.delay-300 { animation-delay: .3s; }
+.delay-400 { animation-delay: .4s; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-fade-up, .animate-fade-in { animation: none; opacity: 1; transform: none; }
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }

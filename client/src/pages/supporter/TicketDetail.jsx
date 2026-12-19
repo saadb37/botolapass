@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { ArrowLeft, Calendar, MapPin, Clock, ShieldCheck } from "lucide-react";
 import api from "../../api/client";
-import Loader from "../../components/Loader";
+import Loader from "../../components/ui/Loader";
+import Card from "../../components/ui/Card";
+import Badge from "../../components/ui/Badge";
+import Logo from "../../components/ui/Logo";
 
 function useCountdown(targetDate) {
   const [now, setNow] = useState(Date.now());
@@ -16,7 +20,7 @@ function useCountdown(targetDate) {
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
-  return `${h}h ${String(m).padStart(2,"0")}m ${String(sec).padStart(2,"0")}s`;
+  return `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`;
 }
 
 export default function TicketDetail() {
@@ -36,7 +40,7 @@ export default function TicketDetail() {
         const kickoff = res.data.data.match?.kickoffAt;
         if (kickoff) setAvailableAt(new Date(new Date(kickoff).getTime() - 4 * 60 * 60 * 1000));
       })
-      .catch((e) => setError(e.response?.data?.message || "Erreur de chargement"))
+      .catch((e) => setError(e.response?.data?.message || "Erreur de chargement du billet."))
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -49,7 +53,7 @@ export default function TicketDetail() {
       const res = await api.get(`/tickets/${id}/qr`);
       setQr(res.data.data.qrDataUrl);
     } catch (e) {
-      setQrError(e.response?.data?.message || "QR indisponible");
+      setQrError(e.response?.data?.message || "QR indisponible pour le moment.");
       if (e.response?.data?.data?.availableAt) setAvailableAt(new Date(e.response.data.data.availableAt));
     } finally {
       setQrLoading(false);
@@ -61,50 +65,111 @@ export default function TicketDetail() {
     // eslint-disable-next-line
   }, [ticket, canShow]);
 
-  if (loading) return <Loader />;
-  if (error) return <div className="max-w-3xl mx-auto p-4 mt-6 bg-red-50 text-red-700 rounded border">{error}</div>;
+  if (loading) return <Loader text="Chargement du billet..." />;
+  if (error) return <div className="max-w-3xl mx-auto px-4 py-10"><div className="p-4 bg-danger/10 text-danger rounded-xl border border-danger/30">{error}</div></div>;
   if (!ticket) return null;
 
   const m = ticket.match;
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <Link to="/my-tickets" className="text-sm text-gray-600 hover:underline">&larr; Mes tickets</Link>
-      <div className="bg-white border rounded-lg p-6 mt-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-green-700">{m?.competition}</p>
-        <h1 className="text-2xl font-bold mt-1">{m?.homeTeam} vs {m?.awayTeam}</h1>
-        <p className="text-gray-600 mt-2">{m?.stadium?.name} · {m?.stadium?.city}</p>
-        <p className="text-gray-600">{new Date(m?.kickoffAt).toLocaleString("fr-MA")}</p>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
+      <Link to="/my-tickets" className="inline-flex items-center gap-2 text-sm text-muted hover:text-gold-400 transition-colors mb-6">
+        <ArrowLeft size={16} /> Mes billets
+      </Link>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 text-sm">
-          <div><div className="text-gray-500">Zone</div><div className="font-medium">{ticket.zone?.name}</div></div>
-          <div><div className="text-gray-500">Porte</div><div className="font-medium">{ticket.gate || "-"}</div></div>
-          <div><div className="text-gray-500">Siège</div><div className="font-medium">{ticket.seat}</div></div>
-          <div><div className="text-gray-500">Statut</div><div className="font-medium">{ticket.status}</div></div>
-        </div>
+      <div className="mb-6">
+        <p className="text-gold-400 font-semibold tracking-[0.2em] uppercase text-xs mb-2">Billet numérique</p>
+        <h1 className="font-display font-extrabold italic text-3xl text-white">Votre <span className="text-gold-gradient">billet</span></h1>
+      </div>
 
-        <div className="mt-8 border-t pt-6">
-          <h2 className="font-semibold mb-3">QR Code d'entrée</h2>
-          {!canShow && (
-            <div className="p-4 bg-amber-50 border border-amber-200 rounded text-amber-800">
-              <p className="font-medium">QR disponible 4 heures avant le coup d'envoi.</p>
-              <p className="mt-1">Disponible dans : <span className="font-mono font-semibold">{countdown}</span></p>
-              <p className="text-sm mt-1 text-amber-700">Disponible à : {availableAt?.toLocaleString("fr-MA")}</p>
+      {/* Ticket card */}
+      <div className="relative bg-night-800 border border-night-700 rounded-2xl overflow-hidden">
+        {/* top accent */}
+        <div className="h-1.5 bg-gold-gradient" />
+
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto]">
+          {/* left */}
+          <div className="p-6 sm:p-8">
+            <div className="flex items-start justify-between gap-4 mb-6">
+              <Logo markClassName="h-10 w-10" />
+              <Badge variant={ticket.status === "VALID" ? "green" : "muted"}>{ticket.status === "VALID" ? "Valide" : ticket.status}</Badge>
             </div>
-          )}
-          {canShow && qrLoading && <p className="text-gray-500">Génération du QR...</p>}
-          {canShow && qrError && (
-            <div className="p-3 bg-red-50 text-red-700 rounded border border-red-200 text-sm">
-              {qrError} <button onClick={fetchQr} className="underline ml-2">Réessayer</button>
+
+            <p className="text-gold-400 font-semibold tracking-[0.18em] uppercase text-xs mb-2">{m?.competition}</p>
+            <h2 className="font-display font-extrabold italic text-2xl sm:text-3xl text-white leading-tight">
+              {m?.homeTeam} <span className="text-gold-500 not-italic">vs</span> {m?.awayTeam}
+            </h2>
+
+            <div className="mt-5 space-y-2 text-sm text-muted">
+              <p className="flex items-center gap-2"><Calendar size={15} className="text-gold-500" /> {m?.kickoffAt ? new Date(m.kickoffAt).toLocaleString("fr-MA", { dateStyle: "full", timeStyle: "short" }) : "-"}</p>
+              <p className="flex items-center gap-2"><MapPin size={15} className="text-gold-500" /> {m?.stadium?.name}{m?.stadium?.city ? `, ${m.stadium.city}` : ""}</p>
             </div>
-          )}
-          {canShow && qr && (
-            <div className="flex flex-col items-center gap-3">
-              <img src={qr} alt="QR code du ticket" className="w-56 h-56 border rounded bg-white p-2" />
-              <p className="text-xs text-gray-500">Présente ce QR à l'entrée (porte {ticket.gate || "-"}).</p>
+
+            <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
+                <p className="text-[11px] uppercase tracking-wider text-muted">Zone</p>
+                <p className="text-white font-semibold mt-1">{ticket.zone?.name || "-"}</p>
+              </div>
+              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
+                <p className="text-[11px] uppercase tracking-wider text-muted">Porte</p>
+                <p className="text-white font-semibold mt-1">{ticket.gate || "-"}</p>
+              </div>
+              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
+                <p className="text-[11px] uppercase tracking-wider text-muted">Siège</p>
+                <p className="text-white font-semibold mt-1 text-sm">{ticket.seat}</p>
+              </div>
+              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
+                <p className="text-[11px] uppercase tracking-wider text-muted">Statut</p>
+                <p className={`font-semibold mt-1 ${ticket.status === "VALID" ? "text-emerald-500" : "text-muted"}`}>{ticket.status}</p>
+              </div>
             </div>
-          )}
+          </div>
+
+          {/* divider with notches */}
+          <div className="relative hidden md:flex items-stretch">
+            <div className="w-px border-l border-dashed border-night-600 my-6" />
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
+            <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
+          </div>
+          <div className="md:hidden relative border-t border-dashed border-night-600 mx-6">
+            <div className="absolute -left-9 -top-3 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
+            <div className="absolute -right-9 -top-3 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
+          </div>
+
+          {/* right / QR */}
+          <div className="p-6 sm:p-8 md:w-[280px] flex flex-col items-center justify-center">
+            <p className="text-sm font-medium text-white mb-4 flex items-center gap-2"><ShieldCheck size={16} className="text-gold-400" /> QR d'entrée</p>
+
+            {!canShow && (
+              <div className="text-center">
+                <div className="mx-auto h-36 w-36 rounded-xl bg-night-900 border border-night-700 flex items-center justify-center mb-4">
+                  <Clock size={40} className="text-gold-500/50" />
+                </div>
+                <p className="text-sm text-muted mb-2">Disponible 4h avant le coup d'envoi</p>
+                <p className="font-mono text-gold-400 font-semibold text-lg">{countdown}</p>
+                <p className="text-xs text-muted mt-2">À {availableAt?.toLocaleString("fr-MA", { timeStyle: "short", dateStyle: "short" })}</p>
+              </div>
+            )}
+
+            {canShow && qrLoading && <div className="h-44 w-44 rounded-xl bg-night-700/50 animate-pulse" />}
+            {canShow && qrError && (
+              <div className="text-center">
+                <p className="text-sm text-danger mb-3">{qrError}</p>
+                <button onClick={fetchQr} className="text-sm text-gold-400 hover:text-gold-300 underline underline-offset-4">Réessayer</button>
+              </div>
+            )}
+            {canShow && qr && (
+              <div className="text-center">
+                <div className="bg-white p-3 rounded-xl inline-block shadow-[0_0_30px_rgba(212,169,79,0.12)]">
+                  <img src={qr} alt="QR code du billet" className="w-40 h-40" />
+                </div>
+                <p className="text-xs text-muted mt-4 max-w-[200px]">Présentez ce QR à l'entrée (porte {ticket.gate || "-"}).</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
+
+      <p className="text-xs text-muted mt-6 text-center">Billet nominatif et sécurisé — BotolaPass.</p>
     </div>
   );
 }
