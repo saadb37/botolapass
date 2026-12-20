@@ -1,30 +1,30 @@
-import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { ArrowLeft, Calendar, MapPin, Clock, ShieldCheck } from "lucide-react";
-import api from "../../api/client";
-import Loader from "../../components/ui/Loader";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, Calendar, MapPin, ShieldCheck } from "lucide-react";
+import { getTicket, getTicketQr } from "../../api/tickets";
+import { getApiMessage } from "../../api/errors";
+import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
-import Badge from "../../components/ui/Badge";
 import Logo from "../../components/ui/Logo";
+import ErrorState from "../../components/supporter/ErrorState";
+import PageSkeleton from "../../components/supporter/PageSkeleton";
+import QrPanel from "../../components/supporter/QrPanel";
+import StatusBadge from "../../components/supporter/StatusBadge";
+import CopyField from "../../components/supporter/CopyField";
+import { formatDateFr } from "../../utils/format";
 
-function useCountdown(targetDate) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  if (!targetDate) return null;
-  const diff = new Date(targetDate).getTime() - now;
-  if (diff <= 0) return null;
-  const s = Math.floor(diff / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`;
+const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+
+function unlockTime(ticket) {
+  const kickoff = ticket?.match?.kickoffAt;
+  if (!kickoff) return null;
+  const time = new Date(kickoff).getTime();
+  if (Number.isNaN(time)) return null;
+  return new Date(time - FOUR_HOURS_MS);
 }
 
 export default function TicketDetail() {
-  const { id } = useParams();
+  const { ticketId } = useParams();
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -33,46 +33,61 @@ export default function TicketDetail() {
   const [qrLoading, setQrLoading] = useState(false);
   const [availableAt, setAvailableAt] = useState(null);
 
-  useEffect(() => {
-    api.get(`/tickets/${id}`)
-      .then((res) => {
-        setTicket(res.data.data);
-        const kickoff = res.data.data.match?.kickoffAt;
-        if (kickoff) setAvailableAt(new Date(new Date(kickoff).getTime() - 4 * 60 * 60 * 1000));
-      })
-      .catch((e) => setError(e.response?.data?.message || "Erreur de chargement du billet."))
-      .finally(() => setLoading(false));
-  }, [id]);
-
-  const countdown = useCountdown(availableAt);
-  const canShow = !countdown;
-
-  const fetchQr = async () => {
-    setQrLoading(true); setQrError("");
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
-      const res = await api.get(`/tickets/${id}/qr`);
-      setQr(res.data.data.qrDataUrl);
+      const data = await getTicket(ticketId);
+      setTicket(data);
+      setAvailableAt(unlockTime(data));
     } catch (e) {
-      setQrError(e.response?.data?.message || "QR indisponible pour le moment.");
-      if (e.response?.data?.data?.availableAt) setAvailableAt(new Date(e.response.data.data.availableAt));
+      setError(getApiMessage(e, "Impossible de charger ce billet."));
+    } finally {
+      setLoading(false);
+    }
+  }, [ticketId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const fetchQr = useCallback(async () => {
+    if (!ticket || ticket.status !== "VALID") return;
+    setQrLoading(true);
+    setQrError("");
+    try {
+      const data = await getTicketQr(ticket._id || ticketId);
+      setQr({ qrDataUrl: data?.qrDataUrl, payload: data?.payload });
+    } catch (e) {
+      setQrError(getApiMessage(e, "Le QR code est indisponible pour le moment."));
+      const serverAt = e.response?.data?.data?.availableAt;
+      if (serverAt) setAvailableAt(new Date(serverAt));
     } finally {
       setQrLoading(false);
     }
-  };
+  }, [ticket, ticketId]);
+
+  const onUnlock = useCallback(() => { fetchQr(); }, [fetchQr]);
 
   useEffect(() => {
-    if (ticket && canShow && !qr && !qrLoading) fetchQr();
-    // eslint-disable-next-line
-  }, [ticket, canShow]);
+    if (!ticket || loading || ticket.status !== "VALID") return;
+    if (availableAt && availableAt.getTime() > Date.now()) return;
+    if (!qr && !qrLoading && !qrError) fetchQr();
+  }, [ticket, loading, availableAt, qr, qrLoading, qrError, fetchQr]);
 
-  if (loading) return <Loader text="Chargement du billet..." />;
-  if (error) return <div className="max-w-3xl mx-auto px-4 py-10"><div className="p-4 bg-danger/10 text-danger rounded-xl border border-danger/30">{error}</div></div>;
+  const match = ticket?.match;
+  const valid = ticket?.status === "VALID";
+  const info = useMemo(() => [
+    { label: "Zone", value: ticket?.zone?.name },
+    { label: "Porte", value: ticket?.gate },
+    { label: "Siège", value: ticket?.seat },
+  ], [ticket]);
+
+  if (loading) return <PageSkeleton title="Chargement du billet" rows={3} />;
+  if (error) return <div className="max-w-3xl mx-auto px-4 py-10"><ErrorState message={error} onRetry={load} /></div>;
   if (!ticket) return null;
 
-  const m = ticket.match;
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
-      <Link to="/my-tickets" className="inline-flex items-center gap-2 text-sm text-muted hover:text-gold-400 transition-colors mb-6">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <Link to="/tickets" className="inline-flex items-center gap-2 text-sm text-muted hover:text-gold-400 mb-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500">
         <ArrowLeft size={16} /> Mes billets
       </Link>
 
@@ -81,95 +96,71 @@ export default function TicketDetail() {
         <h1 className="font-display font-extrabold italic text-3xl text-white">Votre <span className="text-gold-gradient">billet</span></h1>
       </div>
 
-      {/* Ticket card */}
-      <div className="relative bg-night-800 border border-night-700 rounded-2xl overflow-hidden">
-        {/* top accent */}
+      <Card className="overflow-hidden">
         <div className="h-1.5 bg-gold-gradient" />
-
-        <div className="grid grid-cols-1 md:grid-cols-[1fr_auto]">
-          {/* left */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px]">
           <div className="p-6 sm:p-8">
-            <div className="flex items-start justify-between gap-4 mb-6">
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
               <Logo markClassName="h-10 w-10" />
-              <Badge variant={ticket.status === "VALID" ? "green" : "muted"}>{ticket.status === "VALID" ? "Valide" : ticket.status}</Badge>
+              <StatusBadge status={ticket.status} />
             </div>
 
-            <p className="text-gold-400 font-semibold tracking-[0.18em] uppercase text-xs mb-2">{m?.competition}</p>
+            <p className="text-gold-400 font-semibold tracking-[0.18em] uppercase text-xs mb-2">{match?.competition || "Match"}</p>
             <h2 className="font-display font-extrabold italic text-2xl sm:text-3xl text-white leading-tight">
-              {m?.homeTeam} <span className="text-gold-500 not-italic">vs</span> {m?.awayTeam}
+              {match?.homeTeam || "—"} <span className="text-gold-500 not-italic">vs</span> {match?.awayTeam || "—"}
             </h2>
 
             <div className="mt-5 space-y-2 text-sm text-muted">
-              <p className="flex items-center gap-2"><Calendar size={15} className="text-gold-500" /> {m?.kickoffAt ? new Date(m.kickoffAt).toLocaleString("fr-MA", { dateStyle: "full", timeStyle: "short" }) : "-"}</p>
-              <p className="flex items-center gap-2"><MapPin size={15} className="text-gold-500" /> {m?.stadium?.name}{m?.stadium?.city ? `, ${m.stadium.city}` : ""}</p>
+              <p className="flex items-center gap-2"><Calendar size={15} className="text-gold-500 shrink-0" /> {formatDateFr(match?.kickoffAt)}</p>
+              <p className="flex items-center gap-2"><MapPin size={15} className="text-gold-500 shrink-0" /> {match?.stadium?.name}{match?.stadium?.city ? `, ${match.stadium.city}` : ""}</p>
             </div>
 
-            <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
-                <p className="text-[11px] uppercase tracking-wider text-muted">Zone</p>
-                <p className="text-white font-semibold mt-1">{ticket.zone?.name || "-"}</p>
-              </div>
-              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
-                <p className="text-[11px] uppercase tracking-wider text-muted">Porte</p>
-                <p className="text-white font-semibold mt-1">{ticket.gate || "-"}</p>
-              </div>
-              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
-                <p className="text-[11px] uppercase tracking-wider text-muted">Siège</p>
-                <p className="text-white font-semibold mt-1 text-sm">{ticket.seat}</p>
-              </div>
-              <div className="bg-night-900/60 border border-night-700 rounded-xl p-3">
-                <p className="text-[11px] uppercase tracking-wider text-muted">Statut</p>
-                <p className={`font-semibold mt-1 ${ticket.status === "VALID" ? "text-emerald-500" : "text-muted"}`}>{ticket.status}</p>
-              </div>
+            <dl className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {info.map((item) => (
+                <div key={item.label} className="bg-night-900/60 border border-night-700 rounded-xl p-3">
+                  <dt className="text-[11px] uppercase tracking-wider text-muted">{item.label}</dt>
+                  <dd className="text-white font-semibold mt-1 break-all">{item.value || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="mt-5">
+              <CopyField label="Référence du billet" value={ticket._id} />
             </div>
+
+            {!valid && (
+              <p className="mt-5 rounded-xl border border-warning/30 bg-warning/10 text-warning text-sm p-4">
+                Ce billet n&apos;est pas valide. Le QR code d&apos;entrée n&apos;est pas disponible.
+              </p>
+            )}
           </div>
 
-          {/* divider with notches */}
-          <div className="relative hidden md:flex items-stretch">
-            <div className="w-px border-l border-dashed border-night-600 my-6" />
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
-            <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
-          </div>
-          <div className="md:hidden relative border-t border-dashed border-night-600 mx-6">
-            <div className="absolute -left-9 -top-3 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
-            <div className="absolute -right-9 -top-3 h-6 w-6 rounded-full bg-night-950 border border-night-700" />
-          </div>
-
-          {/* right / QR */}
-          <div className="p-6 sm:p-8 md:w-[280px] flex flex-col items-center justify-center">
-            <p className="text-sm font-medium text-white mb-4 flex items-center gap-2"><ShieldCheck size={16} className="text-gold-400" /> QR d'entrée</p>
-
-            {!canShow && (
-              <div className="text-center">
-                <div className="mx-auto h-36 w-36 rounded-xl bg-night-900 border border-night-700 flex items-center justify-center mb-4">
-                  <Clock size={40} className="text-gold-500/50" />
-                </div>
-                <p className="text-sm text-muted mb-2">Disponible 4h avant le coup d'envoi</p>
-                <p className="font-mono text-gold-400 font-semibold text-lg">{countdown}</p>
-                <p className="text-xs text-muted mt-2">À {availableAt?.toLocaleString("fr-MA", { timeStyle: "short", dateStyle: "short" })}</p>
-              </div>
-            )}
-
-            {canShow && qrLoading && <div className="h-44 w-44 rounded-xl bg-night-700/50 animate-pulse" />}
-            {canShow && qrError && (
-              <div className="text-center">
-                <p className="text-sm text-danger mb-3">{qrError}</p>
-                <button onClick={fetchQr} className="text-sm text-gold-400 hover:text-gold-300 underline underline-offset-4">Réessayer</button>
-              </div>
-            )}
-            {canShow && qr && (
-              <div className="text-center">
-                <div className="bg-white p-3 rounded-xl inline-block shadow-[0_0_30px_rgba(212,169,79,0.12)]">
-                  <img src={qr} alt="QR code du billet" className="w-40 h-40" />
-                </div>
-                <p className="text-xs text-muted mt-4 max-w-[200px]">Présentez ce QR à l'entrée (porte {ticket.gate || "-"}).</p>
-              </div>
-            )}
+          <div className="border-t lg:border-t-0 lg:border-l border-dashed border-night-600 p-4 sm:p-6 bg-night-900/30 flex items-center justify-center">
+            <div className="w-full">
+              {valid ? (
+                <QrPanel
+                  qr={qr}
+                  qrError={qrError}
+                  qrLoading={qrLoading}
+                  onFetch={fetchQr}
+                  availableAt={availableAt}
+                  onUnlock={onUnlock}
+                />
+              ) : (
+                <Card className="p-6 text-center">
+                  <ShieldCheck size={32} className="mx-auto text-muted mb-3" />
+                  <p className="text-sm text-muted">QR code indisponible pour ce billet.</p>
+                </Card>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </Card>
 
-      <p className="text-xs text-muted mt-6 text-center">Billet nominatif et sécurisé — BotolaPass.</p>
+      <p className="mt-6 text-center text-xs text-muted">Présentez ce QR code à la porte indiquée sur votre billet. Augmentez la luminosité de votre écran.</p>
+      <div className="mt-5 text-center">
+        <Button to="/tickets" variant="secondary" size="sm">Retour à mes billets</Button>
+      </div>
     </div>
   );
 }
