@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { LogIn } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Eye, EyeOff, LogIn } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import Card from "../../components/ui/Card";
 import Input from "../../components/ui/Input";
@@ -10,9 +10,9 @@ import Logo from "../../components/ui/Logo";
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from?.pathname || "/";
+  const [params] = useSearchParams();
   const [form, setForm] = useState({ identifier: "", password: "" });
+  const [showPwd, setShowPwd] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -20,8 +20,9 @@ export default function Login() {
     e.preventDefault();
     setLoading(true); setError("");
     try {
-      await login(form.identifier, form.password);
-      navigate(from, { replace: true });
+      await login(form.identifier.trim(), form.password);
+      const returnTo = params.get("returnTo");
+      navigate(returnTo && returnTo.startsWith("/") ? returnTo : "/matches", { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || "Identifiants incorrects. Veuillez réessayer.");
     } finally {
@@ -39,33 +40,17 @@ export default function Login() {
         </div>
         <Card className="p-6 sm:p-8">
           <form onSubmit={submit} className="space-y-5">
-            <Input
-              label="Email, téléphone ou CIN"
-              name="identifier"
-              value={form.identifier}
-              onChange={(e) => setForm({ ...form, identifier: e.target.value })}
-              placeholder="ex: yassine@example.com"
-              required
-              autoComplete="username"
-            />
-            <Input
-              label="Mot de passe"
-              name="password"
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Votre mot de passe"
-              required
-              autoComplete="current-password"
-            />
-            {error && <div className="p-3 bg-danger/10 text-danger rounded-xl border border-danger/30 text-sm">{error}</div>}
-            <Button type="submit" disabled={loading} className="w-full" size="lg">
-              <LogIn size={18} /> {loading ? "Connexion..." : "Se connecter"}
-            </Button>
+            <Input label="Email, téléphone ou CIN" name="identifier" value={form.identifier} onChange={(e) => setForm({ ...form, identifier: e.target.value })} placeholder="yassine@example.com / 06... / AB123456" required autoComplete="username" />
+            <div className="relative">
+              <Input label="Mot de passe" name="password" type={showPwd ? "text" : "password"} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required autoComplete="current-password" />
+              <button type="button" onClick={() => setShowPwd((v) => !v)} aria-label={showPwd ? "Masquer le mot de passe" : "Afficher le mot de passe"} className="absolute right-3 top-[38px] text-muted hover:text-white">
+                {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {error && <div className="p-3 bg-danger/10 text-danger rounded-xl border border-danger/30 text-sm" role="alert">{error}</div>}
+            <Button type="submit" disabled={loading} className="w-full" size="lg"><LogIn size={18} /> {loading ? "Connexion..." : "Se connecter"}</Button>
           </form>
-          <p className="text-sm text-muted mt-6 text-center">
-            Pas encore de compte ? <Link to="/register" className="text-gold-400 hover:text-gold-300 font-medium">Créer un compte</Link>
-          </p>
+          <p className="text-sm text-muted mt-6 text-center">Pas encore de compte ? <Link to="/register" className="text-gold-400 hover:text-gold-300 font-medium">Créer un compte</Link></p>
         </Card>
       </div>
     </div>
