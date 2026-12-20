@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Plus, Pencil, Trash2, MapPin, Building2 } from "lucide-react";
 import {
   getAdminStadiums,
   createStadium,
@@ -8,7 +9,14 @@ import {
   updateZone,
   deleteZone,
 } from "../../api/admin";
-import Loader from "../../components/Loader";
+import Loader from "../../components/ui/Loader";
+import Card from "../../components/ui/Card";
+import Button from "../../components/ui/Button";
+import Input from "../../components/ui/Input";
+import Modal from "../../components/ui/Modal";
+import AdminPageHeader from "../../components/admin/AdminPageHeader";
+import AdminError from "../../components/admin/AdminError";
+import { formatPriceDH } from "../../utils/format";
 
 export default function AdminStadiums() {
   const [stadiums, setStadiums] = useState([]);
@@ -136,96 +144,91 @@ export default function AdminStadiums() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Stades & Zones</h1>
-          <p className="text-sm text-gray-600 mt-1">Gérer les stades, tribunes, tarifs et capacités.</p>
-        </div>
-        <button
-          onClick={openCreateStadium}
-          className="px-4 py-2 rounded-lg bg-green-700 text-white text-sm font-medium hover:bg-green-800"
-        >
-          + Nouveau stade
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Stades & Zones"
+        subtitle="Gérer les stades, tribunes, tarifs et capacités."
+        action={
+          <Button onClick={openCreateStadium} size="sm">
+            <Plus size={16} /> Nouveau stade
+          </Button>
+        }
+      />
 
-      {loading && <Loader />}
-      {error && <div className="p-4 bg-red-50 text-red-700 rounded border border-red-200">{error}</div>}
+      {loading && <Loader text="Chargement des stades..." />}
+      <AdminError message={error} onRetry={load} />
 
       {!loading && !error && stadiums.length === 0 && (
-        <div className="p-8 text-center text-gray-500 bg-white rounded-xl border">Aucun stade enregistré.</div>
+        <Card className="p-10 text-center">
+          <Building2 className="mx-auto text-gold-500/50 mb-4" size={40} />
+          <p className="text-white font-display font-bold italic text-xl">Aucun stade enregistré</p>
+          <p className="text-muted mt-2">Créez votre premier stade pour configurer ses tribunes.</p>
+          <Button onClick={openCreateStadium} className="mt-6">Créer un stade</Button>
+        </Card>
       )}
 
       <div className="space-y-5">
         {stadiums.map((s) => (
-          <div key={s._id} className="bg-white border rounded-xl overflow-hidden">
-            <div className="p-5 border-b bg-gray-50/70 flex flex-wrap items-center justify-between gap-3">
+          <Card key={s._id} className="overflow-hidden">
+            <div className="p-5 border-b border-night-700 bg-night-900/50 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">{s.name}</h2>
-                <p className="text-sm text-gray-600">
+                <h2 className="font-display font-bold italic text-lg text-white flex items-center gap-2">
+                  <MapPin size={17} className="text-gold-500" /> {s.name}
+                </h2>
+                <p className="text-sm text-muted mt-1">
                   {s.city} {s.address ? `· ${s.address}` : ""} ·{" "}
-                  <span className="font-medium text-gray-800">Capacité totale : {s.totalCapacity} places</span>
+                  <span className="font-medium text-white">Capacité totale : {s.totalCapacity} places</span>
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => openCreateZone(s._id)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md bg-green-700 text-white hover:bg-green-800"
-                >
-                  + Ajouter zone
-                </button>
-                <button
-                  onClick={() => openEditStadium(s)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-gray-300 hover:bg-white"
-                >
-                  Modifier
-                </button>
-                <button
-                  onClick={() => handleDeleteStadium(s)}
-                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-red-200 text-red-700 hover:bg-red-50"
-                >
-                  Supprimer
-                </button>
+                <Button onClick={() => openCreateZone(s._id)} size="sm">
+                  <Plus size={14} /> Ajouter zone
+                </Button>
+                <Button onClick={() => openEditStadium(s)} variant="secondary" size="sm">
+                  <Pencil size={14} /> Modifier
+                </Button>
+                <Button onClick={() => handleDeleteStadium(s)} variant="danger" size="sm">
+                  <Trash2 size={14} /> Supprimer
+                </Button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="text-xs uppercase text-gray-500 border-b bg-white">
+                <thead className="text-xs uppercase tracking-wider text-muted border-b border-night-700">
                   <tr>
                     <th className="px-5 py-3">Zone / Tribune</th>
                     <th className="px-5 py-3">Porte</th>
-                    <th className="px-5 py-3">Prix (MAD)</th>
+                    <th className="px-5 py-3">Prix</th>
                     <th className="px-5 py-3">Capacité</th>
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
+                <tbody className="divide-y divide-night-700">
                   {s.zones.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-5 py-4 text-center text-gray-500">
+                      <td colSpan={5} className="px-5 py-6 text-center text-muted">
                         Aucune zone configurée pour ce stade.
                       </td>
                     </tr>
                   ) : (
                     s.zones.map((z) => (
-                      <tr key={z._id} className="hover:bg-gray-50">
-                        <td className="px-5 py-3 font-medium text-gray-900">{z.name}</td>
-                        <td className="px-5 py-3 text-gray-600">{z.gate || "-"}</td>
-                        <td className="px-5 py-3 font-semibold text-green-700">{z.priceMAD} MAD</td>
-                        <td className="px-5 py-3 text-gray-700">{z.capacity}</td>
-                        <td className="px-5 py-3 text-right space-x-2">
+                      <tr key={z._id} className="hover:bg-night-900/50 transition-colors">
+                        <td className="px-5 py-3 font-medium text-white">{z.name}</td>
+                        <td className="px-5 py-3 text-muted">{z.gate || "—"}</td>
+                        <td className="px-5 py-3 font-semibold text-gold-400">{formatPriceDH(z.priceMAD)}</td>
+                        <td className="px-5 py-3 text-muted">{z.capacity}</td>
+                        <td className="px-5 py-3 text-right whitespace-nowrap">
                           <button
                             onClick={() => openEditZone(z)}
-                            className="text-xs font-medium text-gray-700 hover:text-green-700"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg text-muted hover:text-gold-400 hover:bg-gold-500/10 transition-colors"
                           >
-                            Modifier
+                            <Pencil size={13} /> Modifier
                           </button>
                           <button
                             onClick={() => handleDeleteZone(z)}
-                            className="text-xs font-medium text-red-600 hover:text-red-800"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg text-danger/90 hover:bg-danger/10 transition-colors"
                           >
-                            Supprimer
+                            <Trash2 size={13} /> Supprimer
                           </button>
                         </td>
                       </tr>
@@ -234,134 +237,97 @@ export default function AdminStadiums() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </Card>
         ))}
       </div>
 
-      {/* Stadium Modal */}
-      {stadiumModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900">
-              {stadiumModal.mode === "create" ? "Nouveau stade" : "Modifier le stade"}
-            </h3>
-            {modalError && <div className="p-3 text-sm bg-red-50 text-red-700 rounded border border-red-200">{modalError}</div>}
-            <form onSubmit={submitStadium} className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nom du stade *</label>
-                <input
-                  required
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  value={stadiumForm.name}
-                  onChange={(e) => setStadiumForm({ ...stadiumForm, name: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Ville *</label>
-                <input
-                  required
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  value={stadiumForm.city}
-                  onChange={(e) => setStadiumForm({ ...stadiumForm, city: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Adresse</label>
-                <input
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  value={stadiumForm.address}
-                  onChange={(e) => setStadiumForm({ ...stadiumForm, address: e.target.value })}
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStadiumModal(null)}
-                  className="px-4 py-2 text-sm border rounded-lg hover:bg-gray-50"
-                >
-                  Annuler
-                </button>
-                <button
-                  disabled={saving}
-                  className="px-4 py-2 text-sm bg-green-700 text-white rounded-lg hover:bg-green-800 disabled:opacity-50"
-                >
-                  {saving ? "Enregistrement..." : "Enregistrer"}
-                </button>
-              </div>
-            </form>
+      {/* Stadium modal */}
+      <Modal
+        open={!!stadiumModal}
+        onClose={() => setStadiumModal(null)}
+        title={stadiumModal?.mode === "create" ? "Nouveau stade" : "Modifier le stade"}
+      >
+        {modalError && (
+          <div className="p-3 mb-3 text-sm bg-danger/10 text-danger rounded-lg border border-danger/30">{modalError}</div>
+        )}
+        <form onSubmit={submitStadium} className="space-y-3">
+          <Input
+            label="Nom du stade *"
+            required
+            value={stadiumForm.name}
+            onChange={(e) => setStadiumForm({ ...stadiumForm, name: e.target.value })}
+          />
+          <Input
+            label="Ville *"
+            required
+            value={stadiumForm.city}
+            onChange={(e) => setStadiumForm({ ...stadiumForm, city: e.target.value })}
+          />
+          <Input
+            label="Adresse"
+            value={stadiumForm.address}
+            onChange={(e) => setStadiumForm({ ...stadiumForm, address: e.target.value })}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setStadiumModal(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Enregistrement..." : "Enregistrer"}
+            </Button>
           </div>
-        </div>
-      )}
+        </form>
+      </Modal>
 
-      {/* Zone Modal */}
-      {zoneModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900">
-              {zoneModal.mode === "create" ? "Nouvelle zone" : "Modifier la zone"}
-            </h3>
-            {modalError && <div className="p-3 text-sm bg-red-50 text-red-700 rounded border border-red-200">{modalError}</div>}
-            <form onSubmit={submitZone} className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nom (ex: Nord, Sud, Centrale) *</label>
-                <input
-                  required
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  value={zoneForm.name}
-                  onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Prix (MAD) *</label>
-                  <input
-                    required
-                    type="number"
-                    min="0"
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                    value={zoneForm.priceMAD}
-                    onChange={(e) => setZoneForm({ ...zoneForm, priceMAD: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Capacité *</label>
-                  <input
-                    required
-                    type="number"
-                    min="0"
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                    value={zoneForm.capacity}
-                    onChange={(e) => setZoneForm({ ...zoneForm, capacity: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Porte (ex: N1, C1)</label>
-                <input
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  value={zoneForm.gate}
-                  onChange={(e) => setZoneForm({ ...zoneForm, gate: e.target.value })}
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setZoneModal(null)}
-                  className="px-4 py-2 text-sm border rounded-lg hover:bg-gray-50"
-                >
-                  Annuler
-                </button>
-                <button
-                  disabled={saving}
-                  className="px-4 py-2 text-sm bg-green-700 text-white rounded-lg hover:bg-green-800 disabled:opacity-50"
-                >
-                  {saving ? "Enregistrement..." : "Enregistrer"}
-                </button>
-              </div>
-            </form>
+      {/* Zone modal */}
+      <Modal
+        open={!!zoneModal}
+        onClose={() => setZoneModal(null)}
+        title={zoneModal?.mode === "create" ? "Nouvelle zone" : "Modifier la zone"}
+      >
+        {modalError && (
+          <div className="p-3 mb-3 text-sm bg-danger/10 text-danger rounded-lg border border-danger/30">{modalError}</div>
+        )}
+        <form onSubmit={submitZone} className="space-y-3">
+          <Input
+            label="Nom (ex : Nord, Sud, Centrale) *"
+            required
+            value={zoneForm.name}
+            onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Prix (DH) *"
+              required
+              type="number"
+              min="0"
+              value={zoneForm.priceMAD}
+              onChange={(e) => setZoneForm({ ...zoneForm, priceMAD: e.target.value })}
+            />
+            <Input
+              label="Capacité *"
+              required
+              type="number"
+              min="0"
+              value={zoneForm.capacity}
+              onChange={(e) => setZoneForm({ ...zoneForm, capacity: e.target.value })}
+            />
           </div>
-        </div>
-      )}
+          <Input
+            label="Porte (ex : N1, C1)"
+            value={zoneForm.gate}
+            onChange={(e) => setZoneForm({ ...zoneForm, gate: e.target.value })}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setZoneModal(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Enregistrement..." : "Enregistrer"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { LayoutDashboard, Building2, CalendarDays, ReceiptText, Users, LogOut, Menu, X, ArrowLeft } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import Logo from "../../components/ui/Logo";
 
 const navItems = [
-  { to: "/admin", label: "Dashboard", end: true },
-  { to: "/admin/stadiums", label: "Stades & Zones" },
-  { to: "/admin/matches", label: "Matchs" },
-  { to: "/admin/orders", label: "Commandes" },
-  { to: "/admin/users", label: "Utilisateurs" },
+  { to: "/admin", label: "Tableau de bord", icon: LayoutDashboard, end: true },
+  { to: "/admin/stadiums", label: "Stades & Zones", icon: Building2 },
+  { to: "/admin/matches", label: "Matchs", icon: CalendarDays },
+  { to: "/admin/orders", label: "Commandes", icon: ReceiptText },
+  { to: "/admin/users", label: "Utilisateurs", icon: Users },
 ];
 
 export default function AdminLayout() {
@@ -21,64 +23,84 @@ export default function AdminLayout() {
   };
 
   const linkCls = ({ isActive }) =>
-    "block px-3 py-2.5 rounded-lg text-sm font-medium transition " +
-    (isActive ? "bg-green-700 text-white" : "text-gray-700 hover:bg-green-50 hover:text-green-800");
+    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+      isActive
+        ? "bg-gold-500/15 text-gold-400 border border-gold-500/30"
+        : "text-muted border border-transparent hover:bg-night-800 hover:text-white"
+    }`;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
+    <div className="min-h-screen bg-night-950 text-white flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="bg-white border-b md:border-b-0 md:border-r border-gray-200 md:w-64 shrink-0">
-        <div className="h-16 px-4 border-b border-gray-200 flex items-center justify-between">
-          <Link to="/admin" className="text-lg font-bold text-green-700">
-            BotolaPass <span className="text-xs font-semibold uppercase px-1.5 py-0.5 bg-green-100 text-green-800 rounded">Admin</span>
+      <aside className="lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-night-700 bg-night-900/70">
+        <div className="h-18 px-4 border-b border-night-700 flex items-center justify-between gap-3">
+          <Link to="/admin" aria-label="BotolaPass administration">
+            <Logo markClassName="h-9 w-9" />
           </Link>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-md bg-gold-500/15 text-gold-400 border border-gold-500/30">
+            Admin
+          </span>
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
-            className="md:hidden px-2.5 py-1.5 text-sm border rounded-md text-gray-700"
+            className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-lg text-white hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+            aria-label={menuOpen ? "Fermer le menu admin" : "Ouvrir le menu admin"}
+            aria-expanded={menuOpen}
           >
-            {menuOpen ? "Fermer" : "Menu"}
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
 
-        <nav className={`p-3 space-y-1 ${menuOpen ? "block" : "hidden"} md:block`}>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={linkCls}
-              onClick={() => setMenuOpen(false)}
-            >
-              {item.label}
-            </NavLink>
-          ))}
-          <div className="pt-4 mt-4 border-t border-gray-200 space-y-1">
+        <nav className={`p-3 space-y-1 ${menuOpen ? "block" : "hidden"} lg:block`} aria-label="Navigation administration">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={linkCls}
+                onClick={() => setMenuOpen(false)}
+              >
+                <Icon size={17} /> {item.label}
+              </NavLink>
+            );
+          })}
+
+          <div className="pt-4 mt-4 border-t border-night-700">
             <Link
               to="/"
-              className="block px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100"
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-muted hover:bg-night-800 hover:text-gold-400 transition-colors"
             >
-              ← Espace Supporter
+              <ArrowLeft size={16} /> Espace Supporter
             </Link>
           </div>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-danger/90 hover:bg-danger/10 transition-colors"
+          >
+            <LogOut size={16} /> Déconnexion
+          </button>
         </nav>
       </aside>
 
-      {/* Main Content */}
+      {/* Main content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-gray-200 px-4 sm:px-6 flex items-center justify-between">
-          <div className="text-sm text-gray-500">
+        <header className="h-18 border-b border-night-700 bg-night-950/80 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4">
+          <p className="text-xs sm:text-sm font-semibold uppercase tracking-[0.18em] text-gold-400">
             Espace Administrateur
-          </div>
+          </p>
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-gray-700 hidden sm:inline">
-              {user?.name} ({user?.email})
+            <span className="text-sm text-muted hidden sm:inline">
+              {user?.name} <span className="text-muted/60">({user?.email})</span>
             </span>
             <button
               onClick={onLogout}
-              className="px-3 py-1.5 text-sm rounded-md border border-gray-300 hover:bg-gray-50"
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 text-sm rounded-lg border border-night-700 text-muted hover:text-white hover:border-gold-500/40 transition-colors"
             >
-              Déconnexion
+              <LogOut size={15} /> Déconnexion
             </button>
           </div>
         </header>

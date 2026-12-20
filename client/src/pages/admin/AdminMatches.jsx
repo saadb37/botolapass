@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Plus, Pencil, Archive } from "lucide-react";
 import {
   getAdminMatches,
   getAdminStadiums,
@@ -6,14 +7,16 @@ import {
   updateAdminMatch,
   archiveAdminMatch,
 } from "../../api/admin";
-import Loader from "../../components/Loader";
-
-const STATUS_BADGES = {
-  SCHEDULED: "bg-blue-100 text-blue-800",
-  OPEN: "bg-green-100 text-green-800",
-  CLOSED: "bg-gray-200 text-gray-800",
-  FINISHED: "bg-purple-100 text-purple-800",
-};
+import Loader from "../../components/ui/Loader";
+import Card from "../../components/ui/Card";
+import Button from "../../components/ui/Button";
+import Input from "../../components/ui/Input";
+import Select from "../../components/ui/Select";
+import Modal from "../../components/ui/Modal";
+import AdminPageHeader from "../../components/admin/AdminPageHeader";
+import AdminError from "../../components/admin/AdminError";
+import AdminStatusBadge from "../../components/admin/AdminStatusBadge";
+import { formatDateFr, formatPriceDH } from "../../utils/format";
 
 function toLocalDatetimeValue(iso) {
   if (!iso) return "";
@@ -21,6 +24,13 @@ function toLocalDatetimeValue(iso) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+const STATUS_OPTIONS = [
+  { value: "SCHEDULED", label: "À venir" },
+  { value: "OPEN", label: "Ouvert" },
+  { value: "CLOSED", label: "Fermé" },
+  { value: "FINISHED", label: "Terminé" },
+];
 
 export default function AdminMatches() {
   const [matches, setMatches] = useState([]);
@@ -31,7 +41,7 @@ export default function AdminMatches() {
 
   const [modal, setModal] = useState(null); // null | { mode: 'create'|'edit', data }
   const [form, setForm] = useState({
-    competition: "Botola Pro",
+    competition: "Botola Pro Inwi",
     homeTeam: "",
     awayTeam: "",
     stadium: "",
@@ -68,7 +78,7 @@ export default function AdminMatches() {
   const openCreate = () => {
     setModalError("");
     setForm({
-      competition: "Botola Pro",
+      competition: "Botola Pro Inwi",
       homeTeam: "",
       awayTeam: "",
       stadium: stadiums[0]?._id || "",
@@ -96,10 +106,7 @@ export default function AdminMatches() {
     setSaving(true);
     setModalError("");
     try {
-      const payload = {
-        ...form,
-        kickoffAt: new Date(form.kickoffAt).toISOString(),
-      };
+      const payload = { ...form, kickoffAt: new Date(form.kickoffAt).toISOString() };
       if (modal.mode === "create") {
         await createAdminMatch(payload);
       } else {
@@ -126,112 +133,117 @@ export default function AdminMatches() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Matchs</h1>
-          <p className="text-sm text-gray-600 mt-1">Créer, modifier, ouvrir la billetterie et archiver les matchs.</p>
-        </div>
-        <button
-          onClick={openCreate}
-          className="px-4 py-2 rounded-lg bg-green-700 text-white text-sm font-medium hover:bg-green-800"
-        >
-          + Nouveau match
-        </button>
-      </div>
+      <AdminPageHeader
+        title="Matchs"
+        subtitle="Créer, modifier, ouvrir la billetterie et archiver les matchs."
+        action={
+          <Button onClick={openCreate} size="sm">
+            <Plus size={16} /> Nouveau match
+          </Button>
+        }
+      />
 
-      {/* Filters */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          load();
-        }}
-        className="bg-white border rounded-xl p-4 flex flex-wrap items-center gap-3"
-      >
-        <input
-          className="border rounded-lg px-3 py-2 text-sm flex-1 min-w-[180px]"
-          placeholder="Rechercher une équipe..."
-          value={filters.team}
-          onChange={(e) => setFilters({ ...filters, team: e.target.value })}
-        />
-        <select
-          className="border rounded-lg px-3 py-2 text-sm"
-          value={filters.status}
-          onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+      <Card className="p-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            load();
+          }}
+          className="flex flex-wrap items-end gap-3"
         >
-          <option value="">Tous les statuts</option>
-          <option value="SCHEDULED">SCHEDULED</option>
-          <option value="OPEN">OPEN</option>
-          <option value="CLOSED">CLOSED</option>
-          <option value="FINISHED">FINISHED</option>
-        </select>
-        <label className="flex items-center gap-2 text-sm text-gray-700">
-          <input
-            type="checkbox"
-            checked={filters.includeArchived}
-            onChange={(e) => setFilters({ ...filters, includeArchived: e.target.checked })}
-          />
-          Inclure archivés
-        </label>
-        <button className="px-4 py-2 bg-gray-900 text-white text-sm rounded-lg hover:bg-gray-800">Filtrer</button>
-      </form>
+          <div className="flex-1 min-w-[180px]">
+            <Input
+              label="Équipe"
+              placeholder="Rechercher une équipe..."
+              value={filters.team}
+              onChange={(e) => setFilters({ ...filters, team: e.target.value })}
+            />
+          </div>
+          <div className="min-w-[160px]">
+            <Select
+              label="Statut"
+              value={filters.status}
+              onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+            >
+              <option value="">Tous les statuts</option>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </Select>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-muted pb-3">
+            <input
+              type="checkbox"
+              className="accent-gold-500"
+              checked={filters.includeArchived}
+              onChange={(e) => setFilters({ ...filters, includeArchived: e.target.checked })}
+            />
+            Inclure archivés
+          </label>
+          <Button type="submit" variant="secondary" className="mb-0.5">Filtrer</Button>
+        </form>
+      </Card>
 
-      {loading && <Loader />}
-      {error && <div className="p-4 bg-red-50 text-red-700 rounded border border-red-200">{error}</div>}
+      {loading && <Loader text="Chargement des matchs..." />}
+      <AdminError message={error} onRetry={load} />
 
       {!loading && !error && (
-        <div className="bg-white border rounded-xl overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
-              <thead className="text-xs uppercase text-gray-500 border-b bg-gray-50">
+              <thead className="text-xs uppercase tracking-wider text-muted border-b border-night-700 bg-night-900/60">
                 <tr>
                   <th className="px-5 py-3">Match</th>
                   <th className="px-5 py-3">Compétition</th>
                   <th className="px-5 py-3">Stade</th>
-                  <th className="px-5 py-3">Coup d'envoi</th>
+                  <th className="px-5 py-3">Coup d&apos;envoi</th>
                   <th className="px-5 py-3">Prix min</th>
                   <th className="px-5 py-3">Statut</th>
                   <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody className="divide-y divide-night-700">
                 {matches.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-8 text-center text-gray-500">
+                    <td colSpan={7} className="px-5 py-10 text-center text-muted">
                       Aucun match trouvé.
                     </td>
                   </tr>
                 ) : (
                   matches.map((m) => (
-                    <tr key={m._id} className={`hover:bg-gray-50 ${m.isArchived ? "opacity-60" : ""}`}>
-                      <td className="px-5 py-3 font-medium text-gray-900">
-                        {m.homeTeam} <span className="text-gray-400">vs</span> {m.awayTeam}
+                    <tr key={m._id} className={`hover:bg-night-900/50 transition-colors ${m.isArchived ? "opacity-60" : ""}`}>
+                      <td className="px-5 py-3 font-medium text-white">
+                        {m.homeTeam} <span className="text-muted">vs</span> {m.awayTeam}
                         {m.isArchived && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 bg-gray-200 text-gray-700 rounded">Archivé</span>
+                          <span className="ml-2 text-[10px] px-1.5 py-0.5 bg-night-700 text-muted rounded">Archivé</span>
                         )}
                       </td>
-                      <td className="px-5 py-3 text-gray-600">{m.competition}</td>
-                      <td className="px-5 py-3 text-gray-600">
+                      <td className="px-5 py-3 text-muted">{m.competition}</td>
+                      <td className="px-5 py-3 text-muted">
                         {m.stadium?.name} ({m.stadium?.city})
                       </td>
-                      <td className="px-5 py-3 text-gray-600">{new Date(m.kickoffAt).toLocaleString("fr-MA")}</td>
-                      <td className="px-5 py-3 font-semibold text-green-700">{m.minPriceMAD} MAD</td>
+                      <td className="px-5 py-3 text-muted whitespace-nowrap">{formatDateFr(m.kickoffAt)}</td>
+                      <td className="px-5 py-3 font-semibold text-gold-400">{formatPriceDH(m.minPriceMAD)}</td>
                       <td className="px-5 py-3">
-                        <span className={`px-2 py-0.5 rounded text-xs font-semibold ${STATUS_BADGES[m.status] || "bg-gray-100"}`}>
-                          {m.status}
-                        </span>
+                        <AdminStatusBadge kind="match" status={m.status} />
                       </td>
-                      <td className="px-5 py-3 text-right space-x-2 whitespace-nowrap">
-                        <button onClick={() => openEdit(m)} className="text-xs font-medium text-gray-700 hover:text-green-700">
-                          Modifier
-                        </button>
-                        {!m.isArchived && (
+                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           <button
-                            onClick={() => handleArchive(m)}
-                            className="text-xs font-medium text-red-600 hover:text-red-800"
+                            onClick={() => openEdit(m)}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg text-muted hover:text-gold-400 hover:bg-gold-500/10 transition-colors"
                           >
-                            Archiver
+                            <Pencil size={13} /> Modifier
                           </button>
-                        )}
+                          {!m.isArchived && (
+                            <button
+                              onClick={() => handleArchive(m)}
+                              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-lg text-danger/90 hover:bg-danger/10 transition-colors"
+                            >
+                              <Archive size={13} /> Archiver
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -239,107 +251,79 @@ export default function AdminMatches() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
-      {/* Modal */}
-      {modal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl max-w-lg w-full p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-gray-900">
-              {modal.mode === "create" ? "Nouveau match" : "Modifier le match"}
-            </h3>
-            {modalError && <div className="p-3 text-sm bg-red-50 text-red-700 rounded border border-red-200">{modalError}</div>}
-            <form onSubmit={submit} className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Compétition *</label>
-                <input
-                  required
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  value={form.competition}
-                  onChange={(e) => setForm({ ...form, competition: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Équipe domicile *</label>
-                  <input
-                    required
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                    value={form.homeTeam}
-                    onChange={(e) => setForm({ ...form, homeTeam: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Équipe visiteur *</label>
-                  <input
-                    required
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                    value={form.awayTeam}
-                    onChange={(e) => setForm({ ...form, awayTeam: e.target.value })}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Stade *</label>
-                <select
-                  required
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  value={form.stadium}
-                  onChange={(e) => setForm({ ...form, stadium: e.target.value })}
-                >
-                  <option value="">Choisir un stade</option>
-                  {stadiums.map((s) => (
-                    <option key={s._id} value={s._id}>
-                      {s.name} ({s.city})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Date & heure *</label>
-                  <input
-                    required
-                    type="datetime-local"
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                    value={form.kickoffAt}
-                    onChange={(e) => setForm({ ...form, kickoffAt: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Statut *</label>
-                  <select
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  >
-                    <option value="SCHEDULED">SCHEDULED</option>
-                    <option value="OPEN">OPEN</option>
-                    <option value="CLOSED">CLOSED</option>
-                    <option value="FINISHED">FINISHED</option>
-                  </select>
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModal(null)}
-                  className="px-4 py-2 text-sm border rounded-lg hover:bg-gray-50"
-                >
-                  Annuler
-                </button>
-                <button
-                  disabled={saving}
-                  className="px-4 py-2 text-sm bg-green-700 text-white rounded-lg hover:bg-green-800 disabled:opacity-50"
-                >
-                  {saving ? "Enregistrement..." : "Enregistrer"}
-                </button>
-              </div>
-            </form>
+      <Modal
+        open={!!modal}
+        onClose={() => setModal(null)}
+        title={modal?.mode === "create" ? "Nouveau match" : "Modifier le match"}
+      >
+        {modalError && (
+          <div className="p-3 mb-3 text-sm bg-danger/10 text-danger rounded-lg border border-danger/30">{modalError}</div>
+        )}
+        <form onSubmit={submit} className="space-y-3">
+          <Input
+            label="Compétition *"
+            required
+            value={form.competition}
+            onChange={(e) => setForm({ ...form, competition: e.target.value })}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Équipe domicile *"
+              required
+              value={form.homeTeam}
+              onChange={(e) => setForm({ ...form, homeTeam: e.target.value })}
+            />
+            <Input
+              label="Équipe visiteur *"
+              required
+              value={form.awayTeam}
+              onChange={(e) => setForm({ ...form, awayTeam: e.target.value })}
+            />
           </div>
-        </div>
-      )}
+          <Select
+            label="Stade *"
+            required
+            value={form.stadium}
+            onChange={(e) => setForm({ ...form, stadium: e.target.value })}
+          >
+            <option value="">Choisir un stade</option>
+            {stadiums.map((s) => (
+              <option key={s._id} value={s._id}>
+                {s.name} ({s.city})
+              </option>
+            ))}
+          </Select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Date & heure *"
+              required
+              type="datetime-local"
+              value={form.kickoffAt}
+              onChange={(e) => setForm({ ...form, kickoffAt: e.target.value })}
+            />
+            <Select
+              label="Statut *"
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+            >
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setModal(null)}>
+              Annuler
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? "Enregistrement..." : "Enregistrer"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

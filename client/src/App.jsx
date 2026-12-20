@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import Navbar from "./components/layout/Navbar";
@@ -19,7 +19,14 @@ import MyTickets from "./pages/supporter/MyTickets";
 import TicketDetail from "./pages/supporter/TicketDetail";
 import Profile from "./pages/supporter/Profile";
 
-function Layout({ children }) {
+import AdminLayout from "./pages/admin/AdminLayout";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminStadiums from "./pages/admin/AdminStadiums";
+import AdminMatches from "./pages/admin/AdminMatches";
+import AdminOrders from "./pages/admin/AdminOrders";
+import AdminUsers from "./pages/admin/AdminUsers";
+
+function SiteLayout() {
   return (
     <div className="min-h-screen bg-night-950 text-white flex flex-col">
       <a
@@ -29,14 +36,14 @@ function Layout({ children }) {
         Aller au contenu
       </a>
       <Navbar />
-      <main id="contenu" className="flex-1">{children}</main>
+      <main id="contenu" className="flex-1"><Outlet /></main>
       <Footer />
     </div>
   );
 }
 
-function Protected({ children }) {
-  return <ProtectedRoute>{children}</ProtectedRoute>;
+function Protected({ children, roles }) {
+  return <ProtectedRoute roles={roles}>{children}</ProtectedRoute>;
 }
 
 export default function App() {
@@ -44,8 +51,8 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <ToastProvider>
-          <Layout>
-            <Routes>
+          <Routes>
+            <Route element={<SiteLayout />}>
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
@@ -64,10 +71,25 @@ export default function App() {
               <Route path="/my-tickets" element={<Protected><MyTickets /></Protected>} />
               <Route path="/tickets/:ticketId" element={<Protected><TicketDetail /></Protected>} />
               <Route path="/profile" element={<Protected><Profile /></Protected>} />
+            </Route>
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Layout>
+            <Route
+              path="/admin"
+              element={
+                <Protected roles={["ADMIN"]}>
+                  <AdminLayout />
+                </Protected>
+              }
+            >
+              <Route index element={<AdminDashboard />} />
+              <Route path="stadiums" element={<AdminStadiums />} />
+              <Route path="matches" element={<AdminMatches />} />
+              <Route path="orders" element={<AdminOrders />} />
+              <Route path="users" element={<AdminUsers />} />
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </ToastProvider>
       </BrowserRouter>
     </AuthProvider>

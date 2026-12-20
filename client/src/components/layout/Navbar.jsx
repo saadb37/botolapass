@@ -33,6 +33,7 @@ export default function Navbar() {
           <NavLink to="/" end className={navLink}>Accueil</NavLink>
           <NavLink to="/matches" className={navLink}>Matchs</NavLink>
           {user && <NavLink to="/my-tickets" className={navLink}>Mes billets</NavLink>}
+          {user?.role === "ADMIN" && <NavLink to="/admin" className={navLink}>Administration</NavLink>}
         </nav>
 
         <div className="hidden md:flex items-center gap-3">
@@ -69,6 +70,7 @@ export default function Navbar() {
             <NavLink to="/" end className={navLink}>Accueil</NavLink>
             <NavLink to="/matches" className={navLink}>Matchs</NavLink>
             {user && <NavLink to="/my-tickets" className={navLink}>Mes billets</NavLink>}
+            {user?.role === "ADMIN" && <NavLink to="/admin" className={navLink}>Administration</NavLink>}
             <div className="border-t border-night-700 mt-3 pt-4 flex flex-col gap-2">
               {user ? (
                 <>
