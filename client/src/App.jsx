@@ -10,8 +10,14 @@ import MyTickets from "./pages/supporter/MyTickets";
 import TicketDetail from "./pages/supporter/TicketDetail";
 import Login from "./pages/supporter/Login";
 import Register from "./pages/supporter/Register";
+import AdminLayout from "./pages/admin/AdminLayout";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminStadiums from "./pages/admin/AdminStadiums";
+import AdminMatches from "./pages/admin/AdminMatches";
+import AdminOrders from "./pages/admin/AdminOrders";
+import AdminUsers from "./pages/admin/AdminUsers";
 
-function Layout({ children }) {
+function SupporterLayout({ children }) {
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
       <Navbar />
@@ -27,18 +33,32 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Layout>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/matches/:id" element={<MatchDetail />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
-            <Route path="/checkout/:orderId" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
-            <Route path="/my-tickets" element={<ProtectedRoute><MyTickets /></ProtectedRoute>} />
-            <Route path="/tickets/:id" element={<ProtectedRoute><TicketDetail /></ProtectedRoute>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Layout>
+        <Routes>
+          <Route path="/" element={<SupporterLayout><Home /></SupporterLayout>} />
+          <Route path="/matches/:id" element={<SupporterLayout><MatchDetail /></SupporterLayout>} />
+          <Route path="/login" element={<SupporterLayout><Login /></SupporterLayout>} />
+          <Route path="/register" element={<SupporterLayout><Register /></SupporterLayout>} />
+          <Route path="/checkout/:orderId" element={<SupporterLayout><ProtectedRoute><Checkout /></ProtectedRoute></SupporterLayout>} />
+          <Route path="/my-tickets" element={<SupporterLayout><ProtectedRoute><MyTickets /></ProtectedRoute></SupporterLayout>} />
+          <Route path="/tickets/:id" element={<SupporterLayout><ProtectedRoute><TicketDetail /></ProtectedRoute></SupporterLayout>} />
+
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute roles={["ADMIN"]}>
+                <AdminLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<AdminDashboard />} />
+            <Route path="stadiums" element={<AdminStadiums />} />
+            <Route path="matches" element={<AdminMatches />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="users" element={<AdminUsers />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </BrowserRouter>
     </AuthProvider>
   );
