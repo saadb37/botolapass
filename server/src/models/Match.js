@@ -9,6 +9,7 @@ const matchSchema = new mongoose.Schema(
     stadium: { type: mongoose.Schema.Types.ObjectId, ref: "Stadium", required: true },
     status: { type: String, enum: ["SCHEDULED", "OPEN", "CLOSED", "FINISHED"], default: "SCHEDULED", index: true },
     minPriceMAD: { type: Number, default: 0 },
+    isArchived: { type: Boolean, default: false, index: true },
   },
   { timestamps: true }
 );

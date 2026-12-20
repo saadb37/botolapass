@@ -6,7 +6,7 @@ exports.list = async (req, res, next) => {
   try {
     await expireOldPendingOrders();
     const { competition, city, date, team, status } = req.query;
-    const filter = {};
+    const filter = { isArchived: { $ne: true } };
     if (competition) filter.competition = new RegExp(competition, "i");
     if (status) filter.status = status;
     if (team) {
