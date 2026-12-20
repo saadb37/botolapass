@@ -1,25 +1,19 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Calendar, MapPin, ArrowRight, Ticket } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Calendar, MapPin, ArrowRight, Ticket, RefreshCcw } from "lucide-react";
 import api from "../../api/client";
 import Card from "../ui/Card";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import SectionTitle from "../ui/SectionTitle";
 import { MatchCardSkeleton } from "../ui/Skeleton";
-
-function formatDate(iso) {
-  try {
-    return new Date(iso).toLocaleDateString("fr-MA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  } catch { return ""; }
-}
+import { formatDateShortFr, formatPriceDH } from "../../utils/format";
 
 function statusVariant(status) {
   if (status === "OPEN") return "green";
   if (status === "SCHEDULED") return "gold";
-  if (status === "FINISHED") return "muted";
   return "muted";
 }
+
 function statusLabel(status) {
   const map = { OPEN: "Ouvert", SCHEDULED: "À venir", CLOSED: "Fermé", FINISHED: "Terminé" };
   return map[status] || status;
@@ -30,16 +24,23 @@ export default function UpcomingMatches() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
-    api.get("/matches")
-      .then((res) => {
-        const data = Array.isArray(res.data?.data) ? res.data.data : [];
-        const upcoming = data.filter((m) => m.status !== "FINISHED").slice(0, 6);
-        setMatches(upcoming.length ? upcoming : data.slice(0, 6));
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await api.get("/matches");
+      const data = Array.isArray(res.data?.data) ? res.data.data : [];
+      const upcoming = data.filter((m) => m.status !== "FINISHED");
+      setMatches((upcoming.length ? upcoming : data).slice(0, 6));
+    } catch {
+      setMatches([]);
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   return (
     <section className="relative py-20 sm:py-24 bg-night-900/40 border-y border-night-700/60">
@@ -67,9 +68,20 @@ export default function UpcomingMatches() {
         {!loading && (error || matches.length === 0) && (
           <Card className="mt-10 p-10 text-center">
             <Ticket className="mx-auto text-gold-500/50 mb-4" size={40} />
-            <p className="text-white font-display font-bold italic text-xl">Aucun match disponible pour le moment</p>
-            <p className="text-muted mt-2">Revenez bientôt ou consultez le catalogue complet.</p>
-            <Button to="/matches" variant="secondary" className="mt-6">Voir le catalogue</Button>
+            <p className="text-white font-display font-bold italic text-xl">
+              {error ? "Impossible de charger les matchs" : "Aucun match disponible pour le moment"}
+            </p>
+            <p className="text-muted mt-2">
+              {error ? "Vérifiez votre connexion puis réessayez." : "Revenez bientôt ou consultez le catalogue complet."}
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              {error && (
+                <Button onClick={load} variant="secondary">
+                  <RefreshCcw size={16} /> Réessayer
+                </Button>
+              )}
+              <Button to="/matches">Voir le catalogue</Button>
+            </div>
           </Card>
         )}
 
@@ -85,13 +97,13 @@ export default function UpcomingMatches() {
                   {m.homeTeam} <span className="text-gold-500 not-italic font-semibold">vs</span> {m.awayTeam}
                 </h3>
                 <div className="mt-4 space-y-2 text-sm text-muted">
-                  <p className="flex items-center gap-2"><Calendar size={15} className="text-gold-500 shrink-0" /> {formatDate(m.kickoffAt)}</p>
+                  <p className="flex items-center gap-2"><Calendar size={15} className="text-gold-500 shrink-0" /> {formatDateShortFr(m.kickoffAt)}</p>
                   <p className="flex items-center gap-2"><MapPin size={15} className="text-gold-500 shrink-0" /> {m.stadium?.name}{m.stadium?.city ? `, ${m.stadium.city}` : ""}</p>
                 </div>
                 <div className="mt-5 pt-4 border-t border-night-700 flex items-center justify-between gap-4">
                   <div>
                     <p className="text-xs text-muted">À partir de</p>
-                    <p className="text-lg font-display font-bold text-gold-400">{m.minPriceMAD ?? "—"} DH</p>
+                    <p className="text-lg font-display font-bold text-gold-400">{m.minPriceMAD == null ? "—" : formatPriceDH(m.minPriceMAD)}</p>
                   </div>
                   <Button to={`/matches/${m._id}`} size="sm">Réserver</Button>
                 </div>
