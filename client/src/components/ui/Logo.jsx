@@ -1,4 +1,4 @@
-import logoImg from "../../assets/logo.jpeg";
+import logoImg from "../../assets/logo-mark.png";
 
 export function LogoMark({ className = "h-10 w-10" }) {
   return (
