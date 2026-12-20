@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Mail, MapPin, Phone, Globe } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import Logo from "../ui/Logo";
 
 function SocialIcon({ label, children, href = "#" }) {
@@ -17,6 +18,8 @@ function SocialIcon({ label, children, href = "#" }) {
 }
 
 export default function Footer() {
+  const { user } = useAuth();
+
   return (
     <footer className="border-t border-night-700 bg-night-900/60">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
@@ -44,17 +47,27 @@ export default function Footer() {
             <li><Link to="/" className="hover:text-gold-400 transition-colors">Accueil</Link></li>
             <li><Link to="/matches" className="hover:text-gold-400 transition-colors">Matchs</Link></li>
             <li><Link to="/my-tickets" className="hover:text-gold-400 transition-colors">Mes billets</Link></li>
-            <li><Link to="/register" className="hover:text-gold-400 transition-colors">Créer un compte</Link></li>
+            {!user && <li><Link to="/register" className="hover:text-gold-400 transition-colors">Créer un compte</Link></li>}
           </ul>
         </div>
 
         <div>
           <h3 className="font-display font-bold italic text-white mb-4">Espace</h3>
           <ul className="space-y-2 text-sm text-muted">
-            <li><Link to="/login" className="hover:text-gold-400 transition-colors">Connexion</Link></li>
-            <li><Link to="/register" className="hover:text-gold-400 transition-colors">Inscription</Link></li>
-            <li><span className="text-muted/60">Supporter</span></li>
-            <li><span className="text-muted/60">Administrateur</span></li>
+            {user ? (
+              <>
+                <li><Link to="/profile" className="hover:text-gold-400 transition-colors">Mon profil</Link></li>
+                <li><Link to="/orders/my" className="hover:text-gold-400 transition-colors">Mes commandes</Link></li>
+                <li><span className="text-gold-400/70">Supporter</span></li>
+              </>
+            ) : (
+              <>
+                <li><Link to="/login" className="hover:text-gold-400 transition-colors">Connexion</Link></li>
+                <li><Link to="/register" className="hover:text-gold-400 transition-colors">Inscription</Link></li>
+                <li><span className="text-muted/60">Supporter</span></li>
+                <li><span className="text-muted/60">Administrateur</span></li>
+              </>
+            )}
           </ul>
         </div>
 
