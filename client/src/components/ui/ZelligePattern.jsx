@@ -4,7 +4,7 @@ export default function ZelligePattern({ className = "", opacity = 0.06 }) {
     <svg aria-hidden="true" className={`pointer-events-none absolute inset-0 w-full h-full ${className}`} style={style}>
       <defs>
         <pattern id="zellige" x="0" y="0" width="80" height="80" patternUnits="userSpaceOnUse">
-          <g fill="none" stroke="#D4A94F" strokeWidth="0.8">
+          <g fill="none" stroke="var(--color-gold-500)" strokeWidth="0.8">
             <path d="M40 0 L60 20 L40 40 L20 20 Z" />
             <path d="M0 40 L20 20 L40 40 L20 60 Z" />
             <path d="M40 40 L60 20 L80 40 L60 60 Z" />

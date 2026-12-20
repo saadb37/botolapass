@@ -14,8 +14,8 @@ function StadiumArt() {
       <path d="M10 60 C10 30 30 15 60 12 C90 15 110 30 110 60" stroke="currentColor" strokeWidth="1.2" />
       <path d="M22 60 C22 38 38 26 60 24 C82 26 98 38 98 60" stroke="currentColor" strokeWidth="0.8" opacity="0.7" />
       <path d="M35 60 C35 46 46 38 60 36 C74 38 85 46 85 60" stroke="currentColor" strokeWidth="0.8" opacity="0.5" />
-      <ellipse cx="60" cy="60" rx="38" ry="8" stroke="#1F9D6B" strokeWidth="1" opacity="0.6" />
-      <line x1="60" y1="52" x2="60" y2="68" stroke="#1F9D6B" strokeWidth="0.8" opacity="0.5" />
+      <ellipse cx="60" cy="60" rx="38" ry="8" stroke="var(--color-emerald-500)" strokeWidth="1" opacity="0.6" />
+      <line x1="60" y1="52" x2="60" y2="68" stroke="var(--color-emerald-500)" strokeWidth="0.8" opacity="0.5" />
     </svg>
   );
 }

@@ -23,7 +23,7 @@ export default function Navbar() {
   }, []);
 
   return (
-    <header className={`sticky top-0 z-50 border-b transition-all duration-300 ${scrolled ? "bg-night-950/90 backdrop-blur-md border-night-700/80 shadow-[0_4px_30px_rgba(0,0,0,0.25)]" : "bg-night-950/60 backdrop-blur-sm border-transparent"}`}>
+    <header className={`sticky top-0 z-50 border-b transition-all duration-300 ${scrolled ? "bg-night-950/90 backdrop-blur-md border-night-700/80 shadow-night" : "bg-night-950/60 backdrop-blur-sm border-transparent"}`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
         <Link to="/" aria-label="BotolaPass accueil" className="shrink-0">
           <Logo markClassName="h-10 w-10" />

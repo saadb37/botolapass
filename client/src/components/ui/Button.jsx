@@ -7,7 +7,7 @@ const sizes = {
   lg: "px-7 py-3.5 text-base",
 };
 const variants = {
-  primary: "bg-gold-gradient text-night-950 hover:brightness-110 shadow-[0_0_0_0_rgba(212,169,79,0)] hover:shadow-[0_8px_30px_rgba(212,169,79,0.25)]",
+  primary: "bg-gold-gradient text-night-950 hover:brightness-110 hover:shadow-gold-glow",
   secondary: "border border-gold-500/70 text-gold-400 hover:bg-gold-500/10 hover:text-gold-300",
   ghost: "text-white hover:bg-white/5 hover:text-gold-300",
   danger: "bg-danger/15 text-danger border border-danger/40 hover:bg-danger/25",

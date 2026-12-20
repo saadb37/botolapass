@@ -32,7 +32,7 @@ export default function QrPanel({ qr, qrError, qrLoading, onFetch, availableAt, 
       )}
       {!locked && qr && (
         <div className="text-center">
-          <div className="bg-white p-4 rounded-xl inline-block shadow-[0_0_40px_rgba(212,169,79,0.15)]">
+          <div className="bg-white p-4 rounded-xl inline-block shadow-gold-soft">
             <img src={qr.qrDataUrl} alt="QR code du billet à présenter à l'entrée" className="w-44 h-44 sm:w-52 sm:h-52" />
           </div>
           <p className="mt-4 text-sm text-white inline-flex items-center gap-2"><Sun size={16} className="text-gold-400" /> Augmentez la luminosité de votre écran</p>
