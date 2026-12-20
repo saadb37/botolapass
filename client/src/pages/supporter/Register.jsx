@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, UserPlus } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import Card from "../../components/ui/Card";
@@ -11,7 +11,7 @@ import { isValidCin, isValidEmail, isValidPhoneMA, passwordStrength } from "../.
 const EMPTY = { name: "", email: "", phone: "", cin: "", password: "", confirm: "" };
 
 export default function Register() {
-  const { register } = useAuth();
+  const { register, isAuth } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
   const [touched, setTouched] = useState({});
@@ -19,6 +19,8 @@ export default function Register() {
   const [serverErrors, setServerErrors] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  if (isAuth) return <Navigate to="/matches" replace />;
 
   const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); setServerErrors((s) => ({ ...s, [k]: undefined })); };
   const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }));

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff, LogIn } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import Card from "../../components/ui/Card";
@@ -8,7 +8,7 @@ import Button from "../../components/ui/Button";
 import Logo from "../../components/ui/Logo";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, isAuth } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [form, setForm] = useState({ identifier: "", password: "" });
@@ -16,13 +16,17 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const returnTo = params.get("returnTo");
+  const nextPath = returnTo && returnTo.startsWith("/") ? returnTo : "/matches";
+
+  if (isAuth) return <Navigate to={nextPath} replace />;
+
   const submit = async (e) => {
     e.preventDefault();
     setLoading(true); setError("");
     try {
       await login(form.identifier.trim(), form.password);
-      const returnTo = params.get("returnTo");
-      navigate(returnTo && returnTo.startsWith("/") ? returnTo : "/matches", { replace: true });
+      navigate(nextPath, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || "Identifiants incorrects. Veuillez réessayer.");
     } finally {
