@@ -1,7 +1,57 @@
-import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../api/client";
-import Loader from "../../components/Loader";
+import TeamCrest from "../../components/TeamCrest";
+import Icon from "../../components/Icon";
+import { TicketMini } from "../../components/TicketPass";
+import { Button, ErrorNote, Skeleton } from "../../components/ui";
+import { errMsg } from "../../lib/api";
+import { cx } from "../../lib/cx";
+import { fmtDayLong, fmtMAD, fmtTime } from "../../lib/format";
+import { clockText, useCountdown } from "../../lib/useCountdown";
+import { useToast } from "../../lib/toastContext";
+
+function Stepper({ step }) {
+  const steps = ["Réservation", "Paiement", "Billets"];
+  return (
+    <ol className="flex items-center gap-3" aria-label="Étapes de la commande">
+      {steps.map((s, i) => {
+        const done = i < step;
+        const current = i === step;
+        return (
+          <li key={s} className="flex items-center gap-3" aria-current={current ? "step" : undefined}>
+            <span className={cx("grid size-8 place-items-center rounded-full font-display text-lg font-extrabold", done ? "bg-flood-400 text-atlas-950" : current ? "bg-white text-atlas-900" : "bg-white/15 text-white/70")}>
+              {done ? <Icon name="check" size={16} strokeWidth={3} /> : i + 1}
+            </span>
+            <span className={cx("hidden font-semibold sm:inline", current ? "text-white" : "text-white/70")}>{s}</span>
+            {i < steps.length - 1 && <span className="h-px w-6 bg-white/30 sm:w-12" aria-hidden="true" />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function CopyValue({ label, value }) {
+  const toast = useToast();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(`${label} copié`);
+    } catch {
+      toast.error("Copie impossible, sélectionne le numéro à la main.");
+    }
+  };
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-line py-4 last:border-0">
+      <div>
+        <p className="text-sm text-muted">{label}</p>
+        <p className="font-display text-4xl font-extrabold leading-none tracking-wider text-atlas-900 tnum">{value || "-"}</p>
+      </div>
+      <Button variant="outline" size="sm" icon="copy" onClick={copy} aria-label={`Copier ${label}`}>Copier</Button>
+    </div>
+  );
+}
 
 export default function Checkout() {
   const { orderId } = useParams();
@@ -9,90 +59,176 @@ export default function Checkout() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState(false);
-  const [success, setSuccess] = useState(null);
+  const [busy, setBusy] = useState("");
+  const [paid, setPaid] = useState(null);
+  const hold = useCountdown(data?.order?.status === "PENDING" ? data.order.expiresAt : null);
 
-  const load = async () => {
-    try {
-      const res = await api.get(`/orders/${orderId}`);
-      setData(res.data.data);
-    } catch (e) {
-      setError(e.response?.data?.message || "Erreur de chargement");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = useCallback(() => {
+    api
+      .get(`/orders/${orderId}`)
+      .then((res) => setData(res.data.data))
+      .catch((e) => setError(errMsg(e, "Impossible de charger la commande.")))
+      .finally(() => setLoading(false));
+  }, [orderId]);
 
-  useEffect(() => { load(); }, [orderId]);
+  useEffect(() => {
+    document.title = "Paiement, BotolaPass";
+    load();
+  }, [load]);
 
   const confirm = async () => {
-    setConfirming(true); setError("");
+    setBusy("pay");
+    setError("");
     try {
       const res = await api.post("/payments/ctm/confirm", { orderId });
-      setSuccess(res.data.data);
+      setPaid(res.data.data);
     } catch (e) {
-      setError(e.response?.data?.message || "Paiement échoué");
+      setError(errMsg(e, "Le paiement a échoué."));
+      load();
     } finally {
-      setConfirming(false);
+      setBusy("");
     }
   };
 
-  if (loading) return <Loader />;
-  if (error && !data) return <div className="max-w-3xl mx-auto p-4 mt-6 bg-red-50 text-red-700 rounded border">{error}</div>;
+  const cancel = async () => {
+    setBusy("cancel");
+    setError("");
+    try {
+      await api.post(`/orders/${orderId}/cancel`);
+      navigate(`/matches/${data.order.match._id}`, { replace: true });
+    } catch (e) {
+      setError(errMsg(e, "L'annulation a échoué."));
+      setBusy("");
+    }
+  };
 
-  const { order, payment } = data || {};
-  if (success) {
+  if (loading) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-10">
-        <div className="bg-white border rounded-lg p-8 text-center">
-          <div className="text-green-700 text-5xl mb-3">✓</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">Paiement confirmé</h1>
-          <p className="text-gray-600 mb-6">Vos {success.tickets?.length || order?.quantity} ticket(s) ont été générés.</p>
-          <div className="flex gap-3 justify-center">
-            <button onClick={() => navigate("/my-tickets")} className="bg-green-700 text-white rounded px-5 py-2 hover:bg-green-800">Voir mes tickets</button>
-            <button onClick={() => navigate("/")} className="border rounded px-5 py-2 hover:bg-gray-50">Catalogue</button>
-          </div>
-        </div>
+      <div className="mx-auto max-w-5xl space-y-4 px-4 py-12" aria-busy="true">
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-80 w-full" />
+      </div>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <ErrorNote>{error || "Commande introuvable."}</ErrorNote>
+        <Button to="/matches" variant="outline" className="mt-6">Voir les matchs</Button>
       </div>
     );
   }
 
+  const { order, payment } = data;
+  const m = order.match;
+  const success = !!paid || order.status === "CONFIRMED";
+  const expired = ["EXPIRED", "CANCELLED", "FAILED"].includes(order.status) || (hold?.done && order.status === "PENDING");
+  const step = success ? 3 : 1;
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">Paiement (CTM)</h1>
-      <div className="bg-white border rounded-lg p-6 space-y-4">
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div><span className="text-gray-500">Match</span><div className="font-medium">{order?.match?.homeTeam} vs {order?.match?.awayTeam}</div></div>
-          <div><span className="text-gray-500">Zone</span><div className="font-medium">{order?.zone?.name}</div></div>
-          <div><span className="text-gray-500">Quantité</span><div className="font-medium">{order?.quantity}</div></div>
-          <div><span className="text-gray-500">Total</span><div className="font-bold text-green-700">{order?.totalMAD} MAD</div></div>
+    <>
+      <section className="on-dark zellige bg-atlas-800 text-white">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6">
+          <Stepper step={step} />
+          {!success && !expired && hold && (
+            <p className="flex items-center gap-2 font-semibold" role="timer">
+              <Icon name="clock" size={18} /> Places gardées
+              <span className={cx("font-display text-3xl font-extrabold leading-none tnum", hold.total < 180000 ? "text-flood-400" : "text-white")}>{clockText(hold)}</span>
+            </p>
+          )}
         </div>
+        <div className="scarf" aria-hidden="true" />
+      </section>
 
-        <div className="border-t pt-4">
-          <h2 className="font-semibold mb-2">Référence de paiement CTM</h2>
-          <div className="bg-gray-50 border rounded p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <div className="text-xs text-gray-500">Référence</div>
-              <div className="font-mono text-lg">{payment?.reference || "—"}</div>
+      <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1.15fr_1fr]">
+        {success ? (
+          <section className="md:col-span-2" aria-live="polite">
+            <div className="flex items-center gap-4">
+              <span className="pop-in grid size-14 place-items-center rounded-full bg-atlas-800 text-white"><Icon name="check" size={30} strokeWidth={2.5} /></span>
+              <div>
+                <h1 className="font-display text-5xl font-black uppercase leading-none text-atlas-900">Paiement confirmé</h1>
+                <p className="mt-1 text-muted">Ta commande est validée. {paid?.tickets?.length || order.quantity} billet{(paid?.tickets?.length || order.quantity) > 1 ? "s" : ""} nominatif{(paid?.tickets?.length || order.quantity) > 1 ? "s" : ""} ajouté{(paid?.tickets?.length || order.quantity) > 1 ? "s" : ""} à ton compte.</p>
+              </div>
             </div>
-            <div>
-              <div className="text-xs text-gray-500">Code agence</div>
-              <div className="font-mono text-lg">{payment?.agencyCode || "—"}</div>
+            <p className="mt-6 flex items-start gap-3 rounded-sm bg-flood-100 px-4 py-3 text-flood-700">
+              <Icon name="lock" size={20} className="mt-0.5 shrink-0" />
+              Les QR codes s'activent 4 heures avant le coup d'envoi, le {fmtDayLong(m.kickoffAt)} à {fmtTime(m.kickoffAt)}.
+            </p>
+            {paid?.tickets?.length > 0 && (
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+                {paid.tickets.map((t) => (
+                  <li key={t._id}><TicketMini ticket={{ ...t, match: m, zone: order.zone }} /></li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button to="/my-tickets" size="lg">Voir mes billets</Button>
+              <Button to="/matches" variant="outline" size="lg">Réserver un autre match</Button>
             </div>
-          </div>
-          <p className="text-xs text-gray-500 mt-2">Simulation: cliquez sur "Confirmer le paiement" pour valider.</p>
-        </div>
+          </section>
+        ) : (
+          <>
+            <section aria-labelledby="pay-title">
+              <h1 id="pay-title" className="font-display text-5xl font-extrabold leading-none text-atlas-900">Paiement CTM</h1>
+              {expired ? (
+                <div className="mt-6">
+                  <ErrorNote>
+                    {order.status === "CANCELLED" ? "Cette commande a été annulée." : "Cette commande a expiré, tes places ont été libérées."} Recommence ta réservation pour en obtenir de nouvelles.
+                  </ErrorNote>
+                  <Button to={`/matches/${m._id}`} className="mt-5">Retourner au match</Button>
+                </div>
+              ) : (
+                <>
+                  <p className="mb-5 mt-2 text-muted">Règle ta commande avec les références ci-dessous, puis confirme le paiement.</p>
+                  <div className="rounded-sm border border-line bg-white px-5">
+                    <CopyValue label="Référence de paiement" value={payment?.reference} />
+                    <CopyValue label="Code agence" value={payment?.agencyCode} />
+                  </div>
+                  <p className="mt-4 flex items-start gap-2 rounded-sm bg-atlas-100 px-4 py-3 text-sm text-atlas-900">
+                    <Icon name="info" size={18} className="mt-0.5 shrink-0" />
+                    Paiement simulé dans cette version : le bouton ci-dessous valide la commande comme si le règlement CTM était reçu.
+                  </p>
+                  {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Button size="lg" onClick={confirm} loading={busy === "pay"} disabled={!!busy}>Confirmer le paiement de {fmtMAD(order.totalMAD)}</Button>
+                    <Button variant="outline" size="lg" onClick={cancel} loading={busy === "cancel"} disabled={!!busy}>Annuler la commande</Button>
+                  </div>
+                </>
+              )}
+            </section>
 
-        {error && <div className="p-3 bg-red-50 text-red-700 rounded border border-red-200 text-sm">{error}</div>}
-
-        <div className="flex gap-3">
-          <button onClick={confirm} disabled={confirming || order?.status === "CONFIRMED"}
-            className="bg-green-700 text-white rounded px-5 py-2 hover:bg-green-800 disabled:opacity-50">
-            {confirming ? "Confirmation..." : "Confirmer le paiement"}
-          </button>
-          <button onClick={() => navigate("/")} className="border rounded px-5 py-2 hover:bg-gray-50">Annuler</button>
-        </div>
+            <aside aria-labelledby="sum-title">
+              <div className="overflow-hidden rounded-sm bg-white shadow-lift">
+                <div className="scarf" aria-hidden="true" />
+                <div className="p-6">
+                  <h2 id="sum-title" className="font-display text-3xl font-extrabold leading-none text-atlas-900">Ta commande</h2>
+                  <div className="mt-5 flex items-center gap-3">
+                    <TeamCrest name={m.homeTeam} size={36} />
+                    <p className="font-bold">{m.homeTeam} <span className="font-normal text-muted">contre</span> {m.awayTeam}</p>
+                    <TeamCrest name={m.awayTeam} size={36} className="ml-auto" />
+                  </div>
+                  <p className="mt-3 text-muted">{fmtDayLong(m.kickoffAt)}, {fmtTime(m.kickoffAt)}</p>
+                  <p className="text-muted">{m.stadium?.name}, {m.stadium?.city}</p>
+                </div>
+                <div className="relative border-t-2 border-dashed border-line p-6">
+                  <span className="absolute -left-3 -top-3 size-6 rounded-full bg-mist" aria-hidden="true" />
+                  <span className="absolute -right-3 -top-3 size-6 rounded-full bg-mist" aria-hidden="true" />
+                  <dl className="space-y-2">
+                    <div className="flex justify-between"><dt className="text-muted">Tribune</dt><dd className="font-semibold">{order.zone?.name}, portail {order.zone?.gate || "-"}</dd></div>
+                    <div className="flex justify-between"><dt className="text-muted">Prix unitaire</dt><dd className="tnum">{fmtMAD(order.unitPriceMAD)}</dd></div>
+                    <div className="flex justify-between"><dt className="text-muted">Quantité</dt><dd className="tnum">{order.quantity}</dd></div>
+                  </dl>
+                  <div className="mt-4 flex items-end justify-between border-t border-line pt-4">
+                    <p className="font-semibold">Total</p>
+                    <p className="font-display text-5xl font-extrabold leading-none text-atlas-900 tnum">{fmtMAD(order.totalMAD)}</p>
+                  </div>
+                </div>
+              </div>
+              <p className="mt-4 text-sm text-muted">Un souci avec ta commande ? <Link to="/account" className="font-semibold text-atlas-800 underline underline-offset-2">Consulte l'historique de ton compte</Link>.</p>
+            </aside>
+          </>
+        )}
       </div>
-    </div>
+    </>
   );
 }

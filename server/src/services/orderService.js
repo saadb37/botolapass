@@ -26,7 +26,7 @@ async function createOrder({ userId, matchId, zoneId, quantity }) {
     const e = new Error("Zone does not belong to this match stadium"); e.status = 400; throw e;
   }
 
-  const remaining = await getRemainingSeats(zone._id, zone.capacity);
+  const remaining = await getRemainingSeats(zone._id, zone.capacity, match._id);
   if (remaining < quantity) {
     const e = new Error("Not enough seats available in this zone"); e.status = 409; throw e;
   }
@@ -75,7 +75,7 @@ async function confirmCtmPayment({ orderId, userId }) {
   }
 
   // recheck stock before confirming
-  const remaining = await getRemainingSeats(order.zone._id, order.zone.capacity);
+  const remaining = await getRemainingSeats(order.zone._id, order.zone.capacity, order.match._id);
   // remaining already counts this pending order; ensure still valid
   if (remaining < 0) { const e = new Error("Not enough seats available"); e.status = 409; throw e; }
 
@@ -90,9 +90,10 @@ async function confirmCtmPayment({ orderId, userId }) {
 
   // create N tickets
   const existing = await Ticket.countDocuments({ order: order._id });
+  const seatBase = await Ticket.countDocuments({ match: order.match._id || order.match, zone: order.zone._id || order.zone });
   const tickets = [];
   for (let i = existing; i < order.quantity; i++) {
-    const seat = `${order.zone.name}-${Date.now().toString().slice(-5)}-${i + 1}`;
+    const seat = `${order.zone.name}-${seatBase + (i - existing) + 1}`;
     const ticket = await Ticket.create({
       order: order._id,
       user: order.user,

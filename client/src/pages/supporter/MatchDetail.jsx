@@ -1,46 +1,58 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../api/client";
-import Loader from "../../components/Loader";
 import { useAuth } from "../../context/AuthContext";
+import StadiumMap from "../../components/StadiumMap";
+import TeamCrest from "../../components/TeamCrest";
+import Icon from "../../components/Icon";
+import { isBookable } from "../../components/Fixtures";
+import { Button, ErrorNote, Meter, Skeleton, StatusBadge } from "../../components/ui";
+import { errMsg } from "../../lib/api";
+import { cx } from "../../lib/cx";
+import { fmtDayLong, fmtMAD, fmtTime } from "../../lib/format";
+import { countdownText, useCountdown } from "../../lib/useCountdown";
 
-function StadiumMap({ zones, selectedZoneId, onSelect }) {
-  // simple visual map: Nord (top), Centrale (middle), Sud (bottom)
-  const byName = (n) => zones.find((z) => z.name.toLowerCase() === n.toLowerCase());
-  const nord = byName("Nord") || zones[0];
-  const centrale = byName("Centrale") || zones[2] || zones[1];
-  const sud = byName("Sud") || zones[1];
+const MAX_QTY = 4;
 
-  const block = (zone, label, y) => {
-    if (!zone) return null;
-    const selected = selectedZoneId === zone._id;
-    const soldOut = zone.remaining <= 0;
-    const fill = soldOut ? "#e5e7eb" : selected ? "#15803d" : "#d1fae5";
-    const stroke = selected ? "#166534" : "#86efac";
-    const text = selected ? "#ffffff" : "#14532d";
-    return (
-      <g onClick={() => !soldOut && onSelect(zone)} style={{ cursor: soldOut ? "not-allowed" : "pointer" }}>
-        <rect x="60" y={y} rx="10" width="280" height="70" fill={fill} stroke={stroke} strokeWidth="2" />
-        <text x="200" y={y + 28} textAnchor="middle" fontSize="16" fontWeight="700" fill={text}>{label}</text>
-        <text x="200" y={y + 50} textAnchor="middle" fontSize="12" fill={text}>
-          {soldOut ? "Complet" : `${zone.priceMAD} MAD · ${zone.remaining} places`}
-        </text>
-      </g>
-    );
-  };
-
+function ZoneOption({ zone, selected, onSelect }) {
+  const sold = zone.remaining <= 0;
+  const low = !sold && zone.remaining / zone.capacity < 0.12;
   return (
-    <div className="bg-white border rounded-lg p-4">
-      <h3 className="font-semibold mb-3">Plan du stade (cliquer une zone)</h3>
-      <svg viewBox="0 0 400 260" className="w-full max-w-md mx-auto">
-        <rect x="40" y="10" width="320" height="240" rx="16" fill="#f9fafb" stroke="#d1d5db" />
-        <rect x="150" y="100" width="100" height="60" rx="6" fill="#bbf7d0" stroke="#4ade80" />
-        <text x="200" y="135" textAnchor="middle" fontSize="12" fill="#166534">Pelouse</text>
-        {block(nord, "Tribune Nord", 20)}
-        {block(centrale, "Tribune Centrale", 95)}
-        {block(sud, "Tribune Sud", 170)}
-      </svg>
-      <p className="text-xs text-gray-500 mt-2 text-center">Tribune Centrale / Nord / Sud — sélection interactive</p>
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      disabled={sold}
+      onClick={() => onSelect(zone)}
+      className={cx(
+        "w-full rounded-sm border-2 px-4 py-3 text-left transition-colors",
+        selected ? "border-flag-600 bg-flag-100/50" : "border-line bg-white hover:border-atlas-700",
+        sold && "cursor-not-allowed bg-atlas-50 opacity-60 hover:border-line"
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-display text-3xl font-extrabold leading-none text-atlas-900">{zone.name}</p>
+        <p className="font-display text-2xl font-extrabold text-atlas-900 tnum">{fmtMAD(zone.priceMAD)}</p>
+      </div>
+      <div className="mt-2.5 flex items-center gap-3">
+        <Meter value={1 - zone.remaining / zone.capacity} className="flex-1" label={`Remplissage ${zone.name}`} />
+        <p className={cx("shrink-0 text-sm tnum", low ? "font-semibold text-flood-700" : "text-muted")}>
+          {sold ? "Complet" : low ? `Dernières places, ${zone.remaining}` : `${zone.remaining.toLocaleString("fr-FR")} places`}
+        </p>
+      </div>
+      {zone.gate && <p className="mt-1.5 text-sm text-muted">Portail {zone.gate}</p>}
+    </button>
+  );
+}
+
+function Skel() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6" aria-busy="true" aria-label="Chargement du match">
+      <Skeleton className="h-48 w-full" />
+      <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+        <Skeleton className="h-96" />
+        <Skeleton className="h-96" />
+      </div>
     </div>
   );
 }
@@ -52,81 +64,165 @@ export default function MatchDetail() {
   const [match, setMatch] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selectedZone, setSelectedZone] = useState(null);
+  const [zone, setZone] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [orderError, setOrderError] = useState("");
+  const countdown = useCountdown(match?.kickoffAt);
 
   useEffect(() => {
-    api.get(`/matches/${id}`)
-      .then((res) => setMatch(res.data.data))
-      .catch((e) => setError(e.response?.data?.message || "Erreur de chargement"))
-      .finally(() => setLoading(false));
+    let alive = true;
+    api
+      .get(`/matches/${id}`)
+      .then((res) => {
+        if (!alive) return;
+        setMatch(res.data.data);
+        document.title = `${res.data.data.homeTeam} contre ${res.data.data.awayTeam}, BotolaPass`;
+      })
+      .catch((e) => alive && setError(errMsg(e, "Impossible de charger ce match.")))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
   }, [id]);
 
+  if (loading) return <Skel />;
+  if (error || !match) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <ErrorNote>{error || "Ce match est introuvable."}</ErrorNote>
+        <Button to="/matches" variant="outline" className="mt-6" icon="arrow-left">Retour aux matchs</Button>
+      </div>
+    );
+  }
+
+  const bookable = isBookable(match) && !countdown?.done;
+  const maxQty = zone ? Math.min(MAX_QTY, zone.remaining) : MAX_QTY;
+  const qty = Math.min(quantity, Math.max(1, maxQty));
+  const total = zone ? zone.priceMAD * qty : 0;
+
+  const pick = (z) => {
+    setZone(z);
+    setOrderError("");
+    setQuantity((q) => Math.min(q, Math.max(1, Math.min(MAX_QTY, z.remaining))));
+  };
+
   const submit = async () => {
-    if (!user) { navigate("/login", { state: { from: { pathname: `/matches/${id}` } } }); return; }
-    if (!selectedZone) { setOrderError("Choisis une zone."); return; }
-    setSubmitting(true); setOrderError("");
+    if (!user) {
+      navigate("/login", { state: { from: { pathname: `/matches/${id}` } } });
+      return;
+    }
+    if (!zone) {
+      setOrderError("Choisis d'abord une tribune sur le plan ou dans la liste.");
+      return;
+    }
+    setSubmitting(true);
+    setOrderError("");
     try {
-      const res = await api.post("/orders", { matchId: match._id, zoneId: selectedZone._id, quantity });
-      const order = res.data.data.order;
-      navigate(`/checkout/${order._id}`);
+      const res = await api.post("/orders", { matchId: match._id, zoneId: zone._id, quantity: qty });
+      navigate(`/checkout/${res.data.data.order._id}`);
     } catch (e) {
-      setOrderError(e.response?.data?.message || "Erreur lors de la commande");
+      setOrderError(errMsg(e, "La réservation a échoué."));
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) return <Loader />;
-  if (error) return <div className="max-w-4xl mx-auto p-4 mt-6 bg-red-50 text-red-700 rounded border">{error}</div>;
-  if (!match) return null;
-
-  const total = selectedZone ? selectedZone.priceMAD * quantity : 0;
+  const cta = !user ? "Se connecter pour réserver" : submitting ? "Réservation en cours" : "Réserver mes places";
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <button onClick={() => navigate(-1)} className="text-sm text-gray-600 hover:underline mb-4">&larr; Retour</button>
-      <div className="bg-white border rounded-lg p-6 mb-6">
-        <p className="text-xs font-semibold uppercase tracking-wide text-green-700">{match.competition}</p>
-        <h1 className="text-2xl font-bold mt-1">{match.homeTeam} <span className="text-gray-400">vs</span> {match.awayTeam}</h1>
-        <p className="text-gray-600 mt-2">{match.stadium?.name} · {match.stadium?.city}</p>
-        <p className="text-gray-600">{new Date(match.kickoffAt).toLocaleString("fr-MA")}</p>
-        <p className="mt-2"><span className="inline-block px-2 py-1 text-xs rounded bg-gray-100">{match.status}</span></p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <StadiumMap zones={match.zones || []} selectedZoneId={selectedZone?._id} onSelect={setSelectedZone} />
-
-        <div className="bg-white border rounded-lg p-6">
-          <h3 className="font-semibold mb-4">Réservation</h3>
-          <div className="space-y-3">
-            <div>
-              <label className="block text-sm text-gray-700 mb-1">Zone sélectionnée</label>
-              <div className="border rounded px-3 py-2 bg-gray-50">
-                {selectedZone ? `${selectedZone.name} — ${selectedZone.priceMAD} MAD (${selectedZone.remaining} places restantes)` : "Aucune (clique sur le plan)"}
-              </div>
+    <>
+      <section className="on-dark zellige bg-atlas-800 text-white">
+        <div className="mx-auto max-w-7xl px-4 pb-10 pt-8 sm:px-6">
+          <Link to="/matches" className="inline-flex items-center gap-2 text-white/80 hover:text-white">
+            <Icon name="arrow-left" size={18} /> Tous les matchs
+          </Link>
+          <div className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-6">
+            <div className="flex items-center gap-5 sm:gap-8">
+              <TeamCrest name={match.homeTeam} size={76} />
+              <h1 className="font-display text-5xl font-black uppercase leading-[0.9] sm:text-7xl">
+                {match.homeTeam}
+                <span className="block text-3xl text-flood-400 sm:text-4xl">contre</span>
+                {match.awayTeam}
+              </h1>
+              <TeamCrest name={match.awayTeam} size={76} />
             </div>
-            <div>
-              <label className="block text-sm text-gray-700 mb-1">Quantité (1-4)</label>
-              <select className="border rounded px-3 py-2 w-full" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))}>
-                {[1,2,3,4].map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </div>
-            <div className="border-t pt-3 flex items-center justify-between">
-              <span className="text-gray-700">Total</span>
-              <span className="text-2xl font-bold text-green-700">{total} MAD</span>
-            </div>
-            {orderError && <div className="p-3 bg-red-50 text-red-700 rounded border border-red-200 text-sm">{orderError}</div>}
-            <button onClick={submit} disabled={submitting || !selectedZone}
-              className="w-full bg-green-700 text-white rounded px-4 py-3 font-medium hover:bg-green-800 disabled:opacity-50">
-              {submitting ? "Création..." : "Réserver & payer (CTM)"}
-            </button>
-            <p className="text-xs text-gray-500">Le prix est calculé côté serveur. Commande en attente 15 min.</p>
+            <dl className="grid gap-2 text-lg">
+              <div className="flex items-center gap-3"><Icon name="calendar" size={20} /><dt className="sr-only">Date</dt><dd className="font-semibold">{fmtDayLong(match.kickoffAt)}, {fmtTime(match.kickoffAt)}</dd></div>
+              <div className="flex items-center gap-3"><Icon name="pin" size={20} /><dt className="sr-only">Stade</dt><dd>{match.stadium?.name}, {match.stadium?.city}</dd></div>
+              <div className="flex flex-wrap items-center gap-3"><Icon name="stadium" size={20} /><dt className="sr-only">Compétition</dt><dd>{match.competition}</dd><StatusBadge kind="match" value={match.status} /></div>
+              {countdown && !countdown.done && (
+                <div className="flex items-center gap-3"><Icon name="clock" size={20} /><dt className="sr-only">Coup d'envoi</dt><dd className="tnum">Coup d'envoi dans {countdownText(countdown)}</dd></div>
+              )}
+            </dl>
           </div>
         </div>
+        <div className="scarf" aria-hidden="true" />
+      </section>
+
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 pb-32 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:pb-14">
+        <section aria-labelledby="map-title">
+          <h2 id="map-title" className="font-display text-4xl font-extrabold leading-none text-atlas-900">Choisis ta tribune</h2>
+          <p className="mb-5 mt-2 text-muted">Clique une tribune sur le plan, ou choisis-la dans la liste.</p>
+          <div className="rounded-sm border border-line bg-white p-4 sm:p-6">
+            <StadiumMap zones={match.zones || []} selectedId={zone?._id} onSelect={pick} />
+          </div>
+        </section>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="book-title">
+          <h2 id="book-title" className="font-display text-4xl font-extrabold leading-none text-atlas-900">Ta réservation</h2>
+          {!bookable ? (
+            <div className="mt-5 rounded-sm border border-line bg-white p-5">
+              <p className="flex items-center gap-2 font-semibold text-ink"><Icon name="lock" size={18} /> La billetterie est fermée pour ce match.</p>
+              <p className="mt-2 text-muted">Les commandes ne sont plus possibles. Consulte les prochains matchs pour réserver.</p>
+              <Button to="/matches" variant="outline" className="mt-4">Voir les prochains matchs</Button>
+            </div>
+          ) : (
+            <div className="mt-5 space-y-5">
+              <div role="radiogroup" aria-label="Tribune" className="space-y-2.5">
+                {(match.zones || []).map((z) => (
+                  <ZoneOption key={z._id} zone={z} selected={zone?._id === z._id} onSelect={pick} />
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-line pt-5">
+                <div>
+                  <p className="font-semibold text-ink" id="qty-label">Nombre de billets</p>
+                  <p className="text-sm text-muted">4 maximum par commande</p>
+                </div>
+                <div className="flex items-center" role="group" aria-labelledby="qty-label">
+                  <button type="button" className="grid size-11 place-items-center rounded-l-sm border border-line bg-white hover:bg-atlas-50 disabled:opacity-40" onClick={() => setQuantity(qty - 1)} disabled={qty <= 1} aria-label="Un billet de moins"><Icon name="minus" size={18} /></button>
+                  <output className="grid h-11 w-14 place-items-center border-y border-line bg-white font-display text-3xl font-extrabold tnum" aria-live="polite">{qty}</output>
+                  <button type="button" className="grid size-11 place-items-center rounded-r-sm border border-line bg-white hover:bg-atlas-50 disabled:opacity-40" onClick={() => setQuantity(qty + 1)} disabled={qty >= maxQty} aria-label="Un billet de plus"><Icon name="plus" size={18} /></button>
+                </div>
+              </div>
+
+              <div className="hidden lg:block">
+                <div className="flex items-end justify-between border-t border-line pt-5">
+                  <p className="text-muted">{zone ? `${qty} × ${fmtMAD(zone.priceMAD)}` : "Total"}</p>
+                  <p className="font-display text-5xl font-extrabold leading-none text-atlas-900 tnum">{fmtMAD(total)}</p>
+                </div>
+                {orderError && <ErrorNote className="mt-4">{orderError}</ErrorNote>}
+                <Button size="lg" className="mt-4 w-full" onClick={submit} loading={submitting}>{cta}</Button>
+                <p className="mt-3 text-sm text-muted">Tes places sont gardées 15 minutes pendant le paiement. Le prix final est confirmé par le serveur.</p>
+              </div>
+            </div>
+          )}
+        </aside>
       </div>
-    </div>
+
+      {bookable && (
+        <div className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white px-4 py-3 shadow-lift lg:hidden">
+          {orderError && <ErrorNote className="mb-3">{orderError}</ErrorNote>}
+          <div className="flex items-center gap-4">
+            <div>
+              <p className="text-sm text-muted">{zone ? `${zone.name}, ${qty} billet${qty > 1 ? "s" : ""}` : "Aucune tribune"}</p>
+              <p className="font-display text-3xl font-extrabold leading-none text-atlas-900 tnum">{fmtMAD(total)}</p>
+            </div>
+            <Button className="flex-1" onClick={submit} loading={submitting}>{user ? "Réserver" : "Se connecter"}</Button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const Payment = require("../models/Payment");
 const { createOrder } = require("../services/orderService");
@@ -45,6 +46,30 @@ exports.getOne = async (req, res, next) => {
       .lean();
     if (!order) return res.status(404).json({ success: false, message: "Order not found" });
     const payment = await Payment.findOne({ order: order._id }).lean();
+    res.json({ success: true, data: { order, payment } });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.cancel = async (req, res, next) => {
+  try {
+    await expireOldPendingOrders();
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
+    const order = await Order.findOne({ _id: req.params.id, user: req.user._id });
+    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (order.status !== "PENDING") {
+      return res.status(400).json({ success: false, message: `Only PENDING orders can be cancelled (status: ${order.status})` });
+    }
+    order.status = "CANCELLED";
+    await order.save();
+    const payment = await Payment.findOneAndUpdate(
+      { order: order._id },
+      { $set: { status: "FAILED" } },
+      { new: true }
+    ).lean();
     res.json({ success: true, data: { order, payment } });
   } catch (err) {
     next(err);

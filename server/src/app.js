@@ -8,6 +8,7 @@ const matchRoutes = require("./routes/matches");
 const orderRoutes = require("./routes/orders");
 const paymentRoutes = require("./routes/payments");
 const ticketRoutes = require("./routes/tickets");
+const adminRoutes = require("./routes/admin");
 const errorHandler = require("./middlewares/errorHandler");
 
 const app = express();
@@ -26,6 +27,7 @@ app.use("/api/v1/matches", matchRoutes);
 app.use("/api/v1/orders", orderRoutes);
 app.use("/api/v1/payments", paymentRoutes);
 app.use("/api/v1/tickets", ticketRoutes);
+app.use("/api/v1/admin", adminRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ success: false, message: "Route not found" });

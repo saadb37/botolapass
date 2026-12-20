@@ -10,4 +10,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// An expired or revoked token ends the session everywhere in the app.
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    const url = err.config?.url || "";
+    if (err.response?.status === 401 && localStorage.getItem("token") && !url.includes("/auth/login")) {
+      localStorage.removeItem("token");
+      window.dispatchEvent(new Event("auth:expired"));
+    }
+    return Promise.reject(err);
+  }
+);
+
 export default api;

@@ -1,62 +1,70 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import { Button, ErrorNote, Field } from "../../components/ui";
+import { errMsg } from "../../lib/api";
+import AuthShell from "./AuthShell";
+
+const PHONE = /^(\+212|0)[5-7]\d{8}$/;
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [form, setForm] = useState({ name: "", email: "", phone: "", cin: "", password: "" });
+  const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    document.title = "Créer un compte, BotolaPass";
+  }, []);
+
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const submit = async (e) => {
-    e.preventDefault();
-    setLoading(true); setError("");
+  const validate = () => {
+    const e = {};
+    if (form.name.trim().length < 3) e.name = "Saisis ton nom complet.";
+    if (!form.phone.replace(/\s/g, "").match(PHONE)) e.phone = "Utilise un numéro marocain, par exemple +212612345678.";
+    if (form.cin.trim().length < 4) e.cin = "Saisis le numéro de ta CIN.";
+    if (form.password.length < 6) e.password = "Choisis au moins 6 caractères.";
+    return e;
+  };
+
+  const submit = async (ev) => {
+    ev.preventDefault();
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setLoading(true);
+    setError("");
     try {
-      await register(form);
-      navigate("/", { replace: true });
+      await register({ ...form, name: form.name.trim(), phone: form.phone.replace(/\s/g, ""), cin: form.cin.trim() });
+      navigate(location.state?.from?.pathname || "/", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || "Inscription échouée");
+      setError(errMsg(err, "Création du compte impossible. Réessaie."));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-12">
-      <div className="bg-white border rounded-lg p-6">
-        <h1 className="text-2xl font-bold mb-1">Inscription</h1>
-        <p className="text-sm text-gray-600 mb-6">Crée ton compte supporter.</p>
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label className="block text-sm text-gray-700 mb-1">Nom complet</label>
-            <input className="w-full border rounded px-3 py-2" value={form.name} onChange={set("name")} required />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-700 mb-1">Email</label>
-            <input type="email" className="w-full border rounded px-3 py-2" value={form.email} onChange={set("email")} required />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-700 mb-1">Téléphone</label>
-            <input className="w-full border rounded px-3 py-2" value={form.phone} onChange={set("phone")} required />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-700 mb-1">CIN</label>
-            <input className="w-full border rounded px-3 py-2" value={form.cin} onChange={set("cin")} required />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-700 mb-1">Mot de passe</label>
-            <input type="password" className="w-full border rounded px-3 py-2" value={form.password} onChange={set("password")} required minLength={6} />
-          </div>
-          {error && <div className="p-3 bg-red-50 text-red-700 rounded border border-red-200 text-sm">{error}</div>}
-          <button disabled={loading} className="w-full bg-green-700 text-white rounded px-4 py-2 hover:bg-green-800 disabled:opacity-50">
-            {loading ? "Création..." : "Créer mon compte"}
-          </button>
-        </form>
-        <p className="text-sm text-gray-600 mt-4">Déjà un compte ? <Link to="/login" className="text-green-700 underline">Se connecter</Link></p>
-      </div>
-    </div>
+    <AuthShell
+      title="Créer un compte"
+      intro="Ton billet sera nominatif : utilise les informations de ta pièce d'identité."
+      footer={<>Déjà inscrit ? <Link to="/login" state={location.state} className="font-semibold text-atlas-800 underline underline-offset-2">Se connecter</Link></>}
+    >
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <Field label="Nom complet" autoComplete="name" value={form.name} onChange={set("name")} error={errors.name} />
+        <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={set("email")} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Téléphone" type="tel" autoComplete="tel" placeholder="+212612345678" value={form.phone} onChange={set("phone")} error={errors.phone} />
+          <Field label="CIN" value={form.cin} onChange={set("cin")} error={errors.cin} />
+        </div>
+        <Field label="Mot de passe" type="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={errors.password} hint="6 caractères minimum." />
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <Button type="submit" size="lg" className="w-full" loading={loading}>Créer mon compte</Button>
+      </form>
+    </AuthShell>
   );
 }
