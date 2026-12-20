@@ -1,4 +1,5 @@
 import { ArrowRight, ShieldCheck, QrCode, CreditCard } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import Button from "../ui/Button";
 import ZelligePattern from "../ui/ZelligePattern";
 
@@ -66,6 +67,8 @@ function HeroIllustration() {
 }
 
 export default function Hero() {
+  const { user } = useAuth();
+
   return (
     <section className="relative overflow-hidden bg-night-950">
       <ZelligePattern opacity={0.055} />
@@ -93,9 +96,15 @@ export default function Hero() {
             <Button to="/matches" size="lg">
               Voir les matchs <ArrowRight size={18} />
             </Button>
-            <Button to="/register" variant="secondary" size="lg">
-              Créer un compte
-            </Button>
+            {user ? (
+              <Button to="/tickets" variant="secondary" size="lg">
+                Mes billets
+              </Button>
+            ) : (
+              <Button to="/register" variant="secondary" size="lg">
+                Créer un compte
+              </Button>
+            )}
           </div>
           <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted">
             <span className="inline-flex items-center gap-2"><ShieldCheck size={16} className="text-emerald-500" /> Billets nominatifs</span>

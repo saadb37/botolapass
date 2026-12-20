@@ -1,8 +1,11 @@
 import { ArrowRight } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import Button from "../ui/Button";
 import ZelligePattern from "../ui/ZelligePattern";
 
 export default function FinalCta() {
+  const { user } = useAuth();
+
   return (
     <section className="relative overflow-hidden">
       <div className="bg-gold-gradient">
@@ -20,9 +23,15 @@ export default function FinalCta() {
               <Button to="/matches" size="lg" className="!bg-night-950 !text-gold-400 hover:!bg-night-900 shadow-xl">
                 Voir les matchs <ArrowRight size={18} />
               </Button>
-              <Button to="/register" size="lg" variant="ghost" className="!text-night-950 border border-night-950/30 hover:!bg-night-950/10">
-                Créer un compte
-              </Button>
+              {user ? (
+                <Button to="/tickets" size="lg" variant="ghost" className="!text-night-950 border border-night-950/30 hover:!bg-night-950/10">
+                  Mes billets
+                </Button>
+              ) : (
+                <Button to="/register" size="lg" variant="ghost" className="!text-night-950 border border-night-950/30 hover:!bg-night-950/10">
+                  Créer un compte
+                </Button>
+              )}
             </div>
           </div>
         </div>
