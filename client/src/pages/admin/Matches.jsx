@@ -8,6 +8,8 @@ import { errMsg } from "../../lib/api";
 import { fmtDayShort, fmtInt, fmtMAD, fmtTime } from "../../lib/format";
 import { useToast } from "../../lib/toastContext";
 import { useFetch } from "../../lib/useFetch";
+import { useSpace } from "../../lib/space";
+import { useAuth } from "../../context/AuthContext";
 
 const COMPETITIONS = ["Botola Pro Inwi", "Coupe du Trône"];
 const STATUSES = [["SCHEDULED", "Programmé"], ["OPEN", "Billetterie ouverte"], ["CLOSED", "Billetterie fermée"], ["FINISHED", "Terminé"]];
@@ -20,31 +22,31 @@ const toLocalInput = (iso) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-const EMPTY = { competition: COMPETITIONS[0], homeTeam: "", awayTeam: "", kickoffAt: "", stadium: "", status: "SCHEDULED" };
+const EMPTY = { competition: COMPETITIONS[0], awayTeam: "", kickoffAt: "", status: "SCHEDULED" };
 
-function MatchForm({ editing, stadiums, onClose, onSaved }) {
+// The home team and the stadium are the club's own: they are shown, never typed.
+function MatchForm({ editing, base, homeName, clubs, onClose, onSaved }) {
   const toast = useToast();
-  const [form, setForm] = useState(editing ? { competition: editing.competition, homeTeam: editing.homeTeam, awayTeam: editing.awayTeam, kickoffAt: toLocalInput(editing.kickoffAt), stadium: editing.stadium?._id || "", status: editing.status } : EMPTY);
+  const [form, setForm] = useState(editing ? { competition: editing.competition, awayTeam: editing.awayTeam, kickoffAt: toLocalInput(editing.kickoffAt), status: editing.status } : EMPTY);
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const home = editing ? editing.homeTeam : homeName;
 
   const save = async () => {
     const v = {};
-    if (!form.homeTeam.trim()) v.homeTeam = "Indique l'équipe à domicile.";
     if (!form.awayTeam.trim()) v.awayTeam = "Indique l'équipe visiteuse.";
-    if (form.homeTeam.trim() && norm(form.homeTeam.trim()) === norm(form.awayTeam.trim())) v.awayTeam = "Les deux équipes doivent être différentes.";
+    if (home && norm(home) === norm(form.awayTeam.trim())) v.awayTeam = "L'adversaire doit être une autre équipe.";
     if (!form.kickoffAt) v.kickoffAt = "Choisis la date et l'heure du coup d'envoi.";
-    if (!form.stadium) v.stadium = "Choisis un stade.";
     setErrors(v);
     if (Object.keys(v).length) return;
     setBusy(true);
     setError("");
     try {
-      const body = { ...form, homeTeam: form.homeTeam.trim(), awayTeam: form.awayTeam.trim(), kickoffAt: new Date(form.kickoffAt).toISOString() };
-      if (editing) await api.put(`/admin/matches/${editing._id}`, body);
-      else await api.post("/admin/matches", body);
+      const body = { ...form, awayTeam: form.awayTeam.trim(), kickoffAt: new Date(form.kickoffAt).toISOString() };
+      if (editing) await api.put(`${base}/matches/${editing._id}`, body);
+      else await api.post(`${base}/matches`, body);
       toast.success(editing ? "Match modifié" : "Match créé");
       onSaved();
     } catch (e) {
@@ -60,21 +62,21 @@ function MatchForm({ editing, stadiums, onClose, onSaved }) {
       onClose={onClose}
       title={editing ? "Modifier le match" : "Nouveau match"}
       wide
-      footer={<><Button variant="outline" onClick={onClose} disabled={busy}>Annuler</Button><Button variant="dark" onClick={save} loading={busy}>{editing ? "Enregistrer" : "Créer le match"}</Button></>}
+      footer={<><Button variant="outline" onClick={onClose} disabled={busy}>Annuler</Button><Button onClick={save} loading={busy}>{editing ? "Enregistrer" : "Créer le match"}</Button></>}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2 flex items-center gap-3 rounded-lg border border-line bg-field px-4 py-3">
+          <TeamCrest name={home || "-"} size={30} />
+          <p><span className="text-muted">À domicile :</span> <strong>{home}</strong></p>
+        </div>
         <Field className="sm:col-span-2" label="Compétition" as="select" value={form.competition} onChange={set("competition")}>
           {COMPETITIONS.map((c) => <option key={c}>{c}</option>)}
         </Field>
-        <Field label="Équipe à domicile" value={form.homeTeam} onChange={set("homeTeam")} error={errors.homeTeam} />
-        <Field label="Équipe visiteuse" value={form.awayTeam} onChange={set("awayTeam")} error={errors.awayTeam} />
+        <Field label="Équipe visiteuse" list="away-teams" value={form.awayTeam} onChange={set("awayTeam")} error={errors.awayTeam} autoComplete="off" />
+        <datalist id="away-teams">{clubs.filter((c) => norm(c.name) !== norm(home || "")).map((c) => <option key={c._id} value={c.name} />)}</datalist>
         <Field label="Coup d'envoi" type="datetime-local" value={form.kickoffAt} onChange={set("kickoffAt")} error={errors.kickoffAt} />
-        <Field label="Statut" as="select" value={form.status} onChange={set("status")}>
+        <Field className="sm:col-span-2" label="Statut de la billetterie" as="select" value={form.status} onChange={set("status")}>
           {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </Field>
-        <Field className="sm:col-span-2" label="Stade" as="select" value={form.stadium} onChange={set("stadium")} error={errors.stadium}>
-          <option value="">Choisir un stade</option>
-          {stadiums.map((s) => <option key={s._id} value={s._id}>{s.name}, {s.city}</option>)}
         </Field>
       </div>
       {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
@@ -84,8 +86,11 @@ function MatchForm({ editing, stadiums, onClose, onSaved }) {
 
 export default function Matches() {
   const toast = useToast();
-  const { data, loading, error, reload } = useFetch("/admin/matches");
-  const stadiums = useFetch("/admin/stadiums");
+  const { base, isClub } = useSpace();
+  const { user } = useAuth();
+  const { data, loading, error, reload } = useFetch(`${base}/matches`);
+  const clubs = useFetch("/clubs");
+  const mine = useFetch("/club/me", undefined, isClub);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const [form, setForm] = useState(null); // null | {} (create) | match (edit)
@@ -94,8 +99,8 @@ export default function Matches() {
   const [removeError, setRemoveError] = useState("");
 
   useEffect(() => {
-    document.title = "Matchs, administration BotolaPass";
-  }, []);
+    document.title = isClub ? "Mes matchs, espace club BotolaPass" : "Matchs, administration BotolaPass";
+  }, [isClub]);
 
   const rows = (data || []).filter((m) => (status === "ALL" || m.status === status) && (!search || norm(`${m.homeTeam} ${m.awayTeam}`).includes(norm(search))));
 
@@ -103,7 +108,7 @@ export default function Matches() {
     setBusy(true);
     setRemoveError("");
     try {
-      const res = await api.delete(`/admin/matches/${removing._id}`);
+      const res = await api.delete(`${base}/matches/${removing._id}`);
       toast.success(res.data.data.archived ? "Match archivé : la billetterie est fermée" : "Match supprimé");
       setRemoving(null);
       reload();
@@ -116,8 +121,12 @@ export default function Matches() {
 
   return (
     <>
-      <PageHeader title="Matchs" subtitle="Programme, statut de la billetterie et ventes de chaque match." actions={<Button icon="plus" onClick={() => setForm({})} disabled={!stadiums.data?.length}>Nouveau match</Button>} />
-      {!stadiums.loading && stadiums.data?.length === 0 && <ErrorNote className="mb-4">Crée d'abord un stade avec ses zones dans « Stades et zones » pour pouvoir programmer un match.</ErrorNote>}
+      <PageHeader
+        title={isClub ? "Mes matchs" : "Matchs"}
+        subtitle={isClub ? "Tes matchs à domicile, le statut de la billetterie et tes ventes." : "Tous les matchs. Chaque club programme les siens : tu peux fermer la billetterie ou retirer un match."}
+        actions={isClub && <Button icon="plus" onClick={() => setForm({})} disabled={!mine.data?.zones?.length}>Nouveau match</Button>}
+      />
+      {isClub && mine.data && mine.data.zones.length === 0 && <ErrorNote className="mb-4">Ajoute d'abord des zones à ton stade, dans « Mon stade », pour pouvoir vendre des billets.</ErrorNote>}
 
       <div className="mb-5 flex flex-wrap items-end gap-4">
         <Field className="w-full sm:w-72" label="Rechercher une équipe" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -127,8 +136,8 @@ export default function Matches() {
       {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
       {loading && <Skeleton className="h-72 w-full" />}
       {!loading && !error && rows.length === 0 && (
-        <EmptyState icon="calendar" title={data?.length ? "Aucun match trouvé" : "Aucun match"} action={!data?.length && <Button onClick={() => setForm({})}>Créer le premier match</Button>}>
-          {data?.length ? "Modifie la recherche ou le statut sélectionné." : "Programme un match pour ouvrir la billetterie."}
+        <EmptyState icon="calendar" title={data?.length ? "Aucun match trouvé" : "Aucun match"} action={!data?.length && isClub && <Button onClick={() => setForm({})}>Créer le premier match</Button>}>
+          {data?.length ? "Modifie la recherche ou le statut sélectionné." : isClub ? "Programme un match à domicile pour ouvrir la billetterie." : "Aucun club n'a encore programmé de match."}
         </EmptyState>
       )}
       {rows.length > 0 && (
@@ -162,7 +171,7 @@ export default function Matches() {
         </div>
       )}
 
-      {form && <MatchForm editing={form._id ? form : null} stadiums={stadiums.data || []} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
+      {form && <MatchForm editing={form._id ? form : null} base={base} homeName={user?.club?.name} clubs={clubs.data || []} onClose={() => setForm(null)} onSaved={() => { setForm(null); reload(); }} />}
       <ConfirmModal open={!!removing} title="Retirer ce match" confirmLabel="Retirer le match" danger busy={busy} error={removeError} onConfirm={remove} onClose={() => setRemoving(null)}>
         <p><strong>{removing?.homeTeam} contre {removing?.awayTeam}</strong></p>
         <p className="text-muted">Si des commandes existent déjà, le match est archivé : la billetterie est fermée et l'historique des ventes est conservé. Sinon, le match est supprimé définitivement.</p>

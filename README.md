@@ -3,7 +3,8 @@
 BotolaPass is a ticketing platform project split into two espaces:
 
 - **Espace Supporter (client)**: account, match catalogue, seat zone selection, payment, tickets/QR.
-- **Espace Administrateur**: stadiums, zones, matches, orders, users, dashboard.
+- **Espace Club**: each club has its own account, one stadium, its own matches and its own sales.
+- **Espace Administrateur** (federation): creates the club accounts and sees the whole platform.
 
 ## Project structure
 
@@ -72,7 +73,8 @@ cd server && npm run seed
 
 All demo accounts use the password `password123`:
 
-- Admin: `admin@botolapass.ma` (opens the administrator space at `/admin`)
+- Super-admin: `admin@botolapass.ma` (opens `/admin`)
+- Clubs (open `/club`): `raja@botolapass.ma`, `wydad@botolapass.ma`, `far@botolapass.ma`, `fus@botolapass.ma`, `berkane@botolapass.ma`, `irtanger@botolapass.ma`, `safi@botolapass.ma`, `mas@botolapass.ma`, `hassania@botolapass.ma`, `tetouan@botolapass.ma`
 - Supporters: `yassine@example.com`, `sara@example.com`
 
 The seed creates matches relative to the current time, including one that kicks off in about 3 hours so the H-4 QR rule is already unlocked.
@@ -80,6 +82,7 @@ The seed creates matches relative to the current time, including one that kicks 
 ## Interface
 
 - **Supporter space**: home, match catalogue with filters, match page with an interactive stadium map, checkout with a 15-minute hold, tickets with a locked QR until H-4, account and order history.
-- **Administrator space** (`/admin`): dashboard, matches, stadiums and zones, orders, users.
+- **Club space** (`/club`): dashboard with the club's own sales, its home matches (only the home club can create them, always in its own stadium), its stadium with zones, prices and seat counts, its orders and its customers. A club can never read or change another club's data: every route filters on the club of the logged-in account.
+- **Super-admin space** (`/admin`): creates, edits, disables and resets the password of club accounts (one stadium per club), sees sales per club, all matches (close or remove), orders and supporters.
 - Fonts (Big Shoulders Display, Hanken Grotesk) are self-hosted through `@fontsource-variable`, so the client needs no external font service.
 - Stock is counted per match and per zone, so two matches in the same stadium never share seats.

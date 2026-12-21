@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 const connectDB = require("../config/db");
 const User = require("../models/User");
 const Stadium = require("../models/Stadium");
+const Club = require("../models/Club");
 const Zone = require("../models/Zone");
 const Match = require("../models/Match");
 const Order = require("../models/Order");
@@ -28,14 +29,18 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-// Stadiums: [name, city, address, nordPrice/sudPrice, centralePrice, capNord/Sud, capCentrale]
-const STADIUMS = [
-  { key: "mohammed5", name: "Stade Mohammed V", city: "Casablanca", address: "Bd Bir Anzarane, Maârif, Casablanca", side: 30, centre: 120, capSide: 3000, capCentre: 1500 },
-  { key: "moulay", name: "Complexe Sportif Prince Moulay Abdellah", city: "Rabat", address: "Av. Mohammed VI, Souissi, Rabat", side: 40, centre: 150, capSide: 2500, capCentre: 1200 },
-  { key: "ibn", name: "Stade Ibn Batouta", city: "Tanger", address: "Route de Rabat, Tanger", side: 25, centre: 100, capSide: 2000, capCentre: 1000 },
-  { key: "massira", name: "Stade El Massira", city: "Safi", address: "Route d'Essaouira, Safi", side: 20, centre: 100, capSide: 800, capCentre: 600 },
-  { key: "adrar", name: "Stade Adrar", city: "Agadir", address: "Quartier Adrar, Agadir", side: 30, centre: 120, capSide: 2200, capCentre: 1000 },
-  { key: "fes", name: "Stade de Fès", city: "Fès", address: "Route d'Imouzzer, Fès", side: 25, centre: 110, capSide: 1800, capCentre: 900 },
+// One club = one stadium = one login. side/centre = ticket prices, capSide/capCentre = seats.
+const CLUBS = [
+  { key: "raja", name: "Raja CA", short: "RCA", email: "raja@botolapass.ma", stadium: { name: "Stade Mohammed V", city: "Casablanca", address: "Bd Bir Anzarane, Maârif, Casablanca" }, side: 30, centre: 120, capSide: 3000, capCentre: 1500 },
+  { key: "wydad", name: "Wydad AC", short: "WAC", email: "wydad@botolapass.ma", stadium: { name: "Complexe Père Jégo", city: "Casablanca", address: "Quartier Père Jégo, Casablanca" }, side: 30, centre: 120, capSide: 2200, capCentre: 1100 },
+  { key: "far", name: "AS FAR", short: "FAR", email: "far@botolapass.ma", stadium: { name: "Complexe Sportif Prince Moulay Abdellah", city: "Rabat", address: "Av. Mohammed VI, Souissi, Rabat" }, side: 40, centre: 150, capSide: 2500, capCentre: 1200 },
+  { key: "fus", name: "FUS Rabat", short: "FUS", email: "fus@botolapass.ma", stadium: { name: "Stade Moulay Hassan", city: "Rabat", address: "Hay Riad, Rabat" }, side: 30, centre: 110, capSide: 1500, capCentre: 800 },
+  { key: "berkane", name: "RS Berkane", short: "RSB", email: "berkane@botolapass.ma", stadium: { name: "Stade Municipal de Berkane", city: "Berkane", address: "Centre-ville, Berkane" }, side: 25, centre: 100, capSide: 1500, capCentre: 700 },
+  { key: "irt", name: "IR Tanger", short: "IRT", email: "irtanger@botolapass.ma", stadium: { name: "Stade Ibn Batouta", city: "Tanger", address: "Route de Rabat, Tanger" }, side: 25, centre: 100, capSide: 2000, capCentre: 1000 },
+  { key: "ocs", name: "OC Safi", short: "OCS", email: "safi@botolapass.ma", stadium: { name: "Stade El Massira", city: "Safi", address: "Route d'Essaouira, Safi" }, side: 20, centre: 100, capSide: 800, capCentre: 600 },
+  { key: "mas", name: "MAS Fès", short: "MAS", email: "mas@botolapass.ma", stadium: { name: "Stade de Fès", city: "Fès", address: "Route d'Imouzzer, Fès" }, side: 25, centre: 110, capSide: 1800, capCentre: 900 },
+  { key: "husa", name: "Hassania Agadir", short: "HUSA", email: "hassania@botolapass.ma", stadium: { name: "Stade Adrar", city: "Agadir", address: "Quartier Adrar, Agadir" }, side: 30, centre: 120, capSide: 2200, capCentre: 1000 },
+  { key: "mat", name: "Moghreb Tétouan", short: "MAT", email: "tetouan@botolapass.ma", stadium: { name: "Stade Saniat Rmel", city: "Tétouan", address: "Saniat Rmel, Tétouan" }, side: 20, centre: 90, capSide: 1500, capCentre: 700 },
 ];
 
 const BOTOLA = "Botola Pro Inwi";
@@ -68,6 +73,7 @@ async function run() {
   await Promise.all([
     User.deleteMany({}),
     Stadium.deleteMany({}),
+    Club.deleteMany({}),
     Zone.deleteMany({}),
     Match.deleteMany({}),
     Order.deleteMany({}),
@@ -93,39 +99,56 @@ async function run() {
   const fans = users.filter((u) => u.role === "USER");
   const yassine = users.find((u) => u.email === "yassine@example.com");
 
-  // ---- stadiums + zones
-  const stadiumDocs = await Stadium.create(STADIUMS.map(({ name, city, address }) => ({ name, city, address })));
-  const S = {};
-  const zonesByStadium = {};
-  for (let i = 0; i < STADIUMS.length; i++) {
-    const def = STADIUMS[i];
+  // ---- clubs: stadium, zones and one login each
+  const stadiumDocs = await Stadium.create(CLUBS.map((c) => c.stadium));
+  const C = {};
+  const zonesByClub = {};
+  const clubDocs = [];
+  for (let i = 0; i < CLUBS.length; i++) {
+    const def = CLUBS[i];
     const st = stadiumDocs[i];
-    S[def.key] = st;
-    zonesByStadium[def.key] = await Zone.create([
+    zonesByClub[def.key] = await Zone.create([
       { stadium: st._id, name: "Nord", priceMAD: def.side, capacity: def.capSide, gate: "N1" },
       { stadium: st._id, name: "Sud", priceMAD: def.side, capacity: def.capSide, gate: "S1" },
       { stadium: st._id, name: "Centrale", priceMAD: def.centre, capacity: def.capCentre, gate: "C1" },
     ]);
+    C[def.key] = await Club.create({ name: def.name, short: def.short, stadium: st._id });
+    clubDocs.push(C[def.key]);
   }
-  const minPrice = (key) => Math.min(...zonesByStadium[key].map((z) => z.priceMAD));
+  await User.create(
+    CLUBS.map((def, i) => ({
+      name: `Compte ${def.name}`,
+      email: def.email,
+      phone: `+2125000000${String(i + 1).padStart(2, "0")}`,
+      cin: `CL${100001 + i}`,
+      password,
+      role: "CLUB",
+      club: C[def.key]._id,
+    }))
+  );
+  const clubByName = Object.fromEntries(CLUBS.map((d) => [d.name, d]));
+  const minPrice = (key) => Math.min(...zonesByClub[key].map((z) => z.priceMAD));
 
   // ---- matches
   const now = Date.now();
-  const M = (competition, homeTeam, awayTeam, kickoffAt, key, status) => ({
-    competition, homeTeam, awayTeam, kickoffAt, stadium: S[key]._id, status, minPriceMAD: minPrice(key), _key: key,
-  });
+  // The home team owns the match and plays in its own stadium.
+  const M = (competition, homeTeam, awayTeam, kickoffAt, status) => {
+    const def = clubByName[homeTeam];
+    const club = C[def.key];
+    return { competition, homeTeam, awayTeam, kickoffAt, club: club._id, stadium: club.stadium, status, minPriceMAD: minPrice(def.key), _key: def.key };
+  };
   const defs = [
-    M(BOTOLA, "Raja CA", "Wydad AC", at(-3, 20), "mohammed5", "FINISHED"),
-    M(BOTOLA, "AS FAR", "FUS Rabat", new Date(now + 3 * HOUR), "moulay", "OPEN"),
-    M(BOTOLA, "Wydad AC", "RS Berkane", new Date(now + 30 * HOUR), "mohammed5", "OPEN"),
-    M(BOTOLA, "IR Tanger", "Moghreb Tétouan", at(4, 18, 30), "ibn", "OPEN"),
-    M(COUPE, "Raja CA", "AS FAR", at(6, 20), "mohammed5", "OPEN"),
-    M(BOTOLA, "OC Safi", "Hassania Agadir", at(8, 16), "massira", "OPEN"),
-    M(BOTOLA, "MAS Fès", "Difaâ El Jadidi", at(11, 18, 30), "fes", "SCHEDULED"),
-    M(BOTOLA, "Hassania Agadir", "Olympique Dcheira", at(14, 16), "adrar", "SCHEDULED"),
-    M(COUPE, "RS Berkane", "Wydad AC", at(18, 20), "moulay", "SCHEDULED"),
-    M(BOTOLA, "FUS Rabat", "Renaissance Zemamra", at(21, 18, 30), "moulay", "SCHEDULED"),
-    M(BOTOLA, "Moghreb Tétouan", "Raja CA", at(25, 20), "ibn", "SCHEDULED"),
+    M(BOTOLA, "Raja CA", "Wydad AC", at(-3, 20), "FINISHED"),
+    M(BOTOLA, "AS FAR", "FUS Rabat", new Date(now + 3 * HOUR), "OPEN"),
+    M(BOTOLA, "Wydad AC", "RS Berkane", new Date(now + 30 * HOUR), "OPEN"),
+    M(BOTOLA, "IR Tanger", "Moghreb Tétouan", at(4, 18, 30), "OPEN"),
+    M(COUPE, "Raja CA", "AS FAR", at(6, 20), "OPEN"),
+    M(BOTOLA, "OC Safi", "Hassania Agadir", at(8, 16), "OPEN"),
+    M(BOTOLA, "MAS Fès", "Difaâ El Jadidi", at(11, 18, 30), "SCHEDULED"),
+    M(BOTOLA, "Hassania Agadir", "Olympique Dcheira", at(14, 16), "SCHEDULED"),
+    M(COUPE, "RS Berkane", "Wydad AC", at(18, 20), "SCHEDULED"),
+    M(BOTOLA, "FUS Rabat", "Renaissance Zemamra", at(21, 18, 30), "SCHEDULED"),
+    M(BOTOLA, "Moghreb Tétouan", "Raja CA", at(25, 20), "SCHEDULED"),
   ];
   const matches = await Match.create(defs.map(({ _key, ...d }) => d));
   matches.forEach((m, i) => (m._key = defs[i]._key));
@@ -137,7 +160,7 @@ async function run() {
   const tickets = [];
   const taken = new Map(); // "matchId:zoneId" -> seats taken (stock is per match and zone)
   const seatCounter = new Map();
-  const zoneOf = (m, name) => zonesByStadium[m._key].find((z) => z.name === name);
+  const zoneOf = (m, name) => zonesByClub[m._key].find((z) => z.name === name);
   const key = (m, z) => `${m._id}:${z._id}`;
   const room = (m, z) => z.capacity - (taken.get(key(m, z)) || 0);
 
@@ -223,12 +246,13 @@ async function run() {
 
   const cnt = (s) => orders.filter((o) => o.status === s).length;
   console.log(
-    `Seed done: ${users.length} users, ${stadiumDocs.length} stadiums, ${matches.length} matches, ` +
+    `Seed done: ${users.length} users, ${clubDocs.length} clubs, ${matches.length} matches, ` +
       `${orders.length} orders (${cnt("CONFIRMED")} confirmed, ${cnt("PENDING")} pending, ${cnt("CANCELLED")} cancelled, ` +
       `${cnt("EXPIRED")} expired, ${cnt("FAILED")} failed), ${tickets.length} tickets.`
   );
   console.log("Demo logins (password: password123):");
-  console.log("  Admin:", "admin@botolapass.ma");
+  console.log("  Super-admin:", "admin@botolapass.ma");
+  console.log("  Clubs      :", CLUBS.map((c) => c.email).join(", "));
   console.log("  Fan  :", "yassine@example.com (tickets for the match in ~3h and ~30h)");
   console.log("  Fan  :", "sara@example.com");
   await mongoose.disconnect();

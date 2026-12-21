@@ -6,6 +6,8 @@ import OrdersTable from "../../components/admin/OrdersTable";
 import { fmtDayShort, fmtInt, fmtMAD } from "../../lib/format";
 import { CountUp, Reveal } from "../../components/motion";
 import { useFetch } from "../../lib/useFetch";
+import { useSpace } from "../../lib/space";
+import { useAuth } from "../../context/AuthContext";
 
 const STATUS_COLORS = { CONFIRMED: "#3dbb85", PENDING: "#e4b952", CANCELLED: "#6f8296", EXPIRED: "#3d4f63", FAILED: "#f06a6a" };
 const STATUS_LABELS = { CONFIRMED: "Confirmées", PENDING: "En attente", CANCELLED: "Annulées", EXPIRED: "Expirées", FAILED: "Échec" };
@@ -21,12 +23,14 @@ function Kpi({ label, value, note, i = 0 }) {
 }
 
 export default function Dashboard() {
-  const { data: s, loading, error, reload } = useFetch("/admin/stats");
+  const { base, isClub } = useSpace();
+  const { user } = useAuth();
+  const { data: s, loading, error, reload } = useFetch(`${base}/stats`);
   const [metric, setMetric] = useState("tickets");
 
   useEffect(() => {
-    document.title = "Tableau de bord, administration BotolaPass";
-  }, []);
+    document.title = isClub ? "Tableau de bord, espace club BotolaPass" : "Tableau de bord, administration BotolaPass";
+  }, [isClub]);
 
   if (error) return (<><PageHeader title="Tableau de bord" /><ErrorNote onRetry={reload}>{error}</ErrorNote></>);
   if (loading || !s) {
@@ -44,13 +48,13 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Tableau de bord" subtitle="Ventes des 14 derniers jours et matchs à surveiller." />
+      <PageHeader title={isClub ? user?.club?.name || "Tableau de bord" : "Tableau de bord"} subtitle={isClub ? "Tes ventes des 14 derniers jours et tes matchs à surveiller." : "Ventes de toute la plateforme sur 14 jours et matchs à surveiller."} />
 
       <dl className="grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-card sm:grid-cols-2 sm:divide-y-0 sm:[&>*]:border-b sm:[&>*]:border-line lg:grid-cols-5 lg:divide-x lg:[&>*]:border-b-0">
         <Kpi i={0} label="Revenus" value={<><CountUp value={s.revenueMAD} className="gold-text" /> <span className="text-2xl text-muted">MAD</span></>} note="Commandes confirmées" />
         <Kpi i={1} label="Billets vendus" value={<CountUp value={s.ticketsSold} />} />
         <Kpi i={2} label="Commandes" value={<CountUp value={s.ordersTotal} />} note={`${fmtInt(s.ordersByStatus.CONFIRMED)} confirmées`} />
-        <Kpi i={3} label="Matchs à venir" value={<CountUp value={s.upcomingMatches} />} note={`${fmtInt(s.usersCount)} utilisateurs inscrits`} />
+        <Kpi i={3} label={isClub ? "Matchs à venir" : "Matchs à venir"} value={<CountUp value={s.upcomingMatches} />} note={isClub ? `${fmtInt(s.usersCount)} clients` : `${fmtInt(s.usersCount)} supporters inscrits`} />
         <Kpi i={4} label="Remplissage" value={<><CountUp value={s.fillRate} /> %</>} note="Sur les matchs à venir" />
       </dl>
 
@@ -84,6 +88,32 @@ export default function Dashboard() {
           )}
         </Reveal>
       </div>
+
+      {s.byClub && (
+        <Reveal as="section" className="mt-6 rounded-xl border border-line bg-card p-5" aria-labelledby="club-title">
+          <h2 id="club-title" className="font-display text-3xl font-extrabold leading-none text-white">Ventes par club</h2>
+          {s.byClub.length === 0 ? (
+            <p className="mt-4 text-muted">Aucun club pour l'instant.</p>
+          ) : (
+            <ul className="mt-4 grid gap-x-10 gap-y-4 md:grid-cols-2">
+              {s.byClub.map((c) => {
+                const top = Math.max(1, s.byClub[0].revenueMAD);
+                return (
+                  <li key={c._id}>
+                    <div className="flex items-center gap-2">
+                      <TeamCrest name={c.name} size={22} />
+                      <p className="min-w-0 flex-1 truncate font-semibold">{c.name}</p>
+                      <p className="font-display text-xl font-extrabold text-gold-300 tnum">{fmtMAD(c.revenueMAD)}</p>
+                    </div>
+                    <Meter value={c.revenueMAD / top} className="mt-2" label={`Revenus ${c.name}`} />
+                    <p className="mt-1 text-sm text-muted">{fmtInt(c.sold)} billets vendus</p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Reveal>
+      )}
 
       <Reveal as="section" className="mt-6 rounded-xl border border-line bg-card p-5" aria-labelledby="status-title">
         <h2 id="status-title" className="font-display text-3xl font-extrabold leading-none text-white">Commandes par statut</h2>

@@ -3,7 +3,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./components/Toast";
 import PublicLayout from "./layouts/PublicLayout";
 import AdminLayout from "./layouts/AdminLayout";
-import { RequireAdmin, RequireAuth } from "./routes/guards";
+import { RequireAdmin, RequireAuth, RequireClub } from "./routes/guards";
 
 import Home from "./pages/supporter/Home";
 import Matches from "./pages/supporter/Matches";
@@ -18,7 +18,9 @@ import NotFound from "./pages/supporter/NotFound";
 
 import Dashboard from "./pages/admin/Dashboard";
 import AdminMatches from "./pages/admin/Matches";
-import Stadiums from "./pages/admin/Stadiums";
+import Clubs from "./pages/admin/Clubs";
+import ClubStadium from "./pages/club/Stadium";
+import Customers from "./pages/club/Customers";
 import Orders from "./pages/admin/Orders";
 import Users from "./pages/admin/Users";
 
@@ -47,10 +49,21 @@ export default function App() {
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<Dashboard />} />
                 <Route path="matches" element={<AdminMatches />} />
-                <Route path="stadiums" element={<Stadiums />} />
+                <Route path="clubs" element={<Clubs />} />
                 <Route path="orders" element={<Orders />} />
                 <Route path="users" element={<Users />} />
                 <Route path="*" element={<Navigate to="/admin" replace />} />
+              </Route>
+            </Route>
+
+            <Route element={<RequireClub />}>
+              <Route path="/club" element={<AdminLayout space="club" />}>
+                <Route index element={<Dashboard />} />
+                <Route path="matches" element={<AdminMatches />} />
+                <Route path="stadium" element={<ClubStadium />} />
+                <Route path="orders" element={<Orders />} />
+                <Route path="customers" element={<Customers />} />
+                <Route path="*" element={<Navigate to="/club" replace />} />
               </Route>
             </Route>
           </Routes>

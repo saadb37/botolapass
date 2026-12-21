@@ -3,19 +3,21 @@ import { Button, EmptyState, ErrorNote, Field, PageHeader, Segmented, Skeleton, 
 import { table, tableWrap, td, th, num } from "../../components/admin/tableStyles";
 import { fmtDateTime, fmtInt, fmtMAD } from "../../lib/format";
 import { useFetch } from "../../lib/useFetch";
+import { useSpace } from "../../lib/space";
 
 const LIMIT = 20;
 const FILTERS = [["", "Toutes"], ["PENDING", "En attente"], ["CONFIRMED", "Confirmées"], ["CANCELLED", "Annulées"], ["EXPIRED", "Expirées"], ["FAILED", "Échec"]];
 
 export default function Orders() {
+  const { base, isClub } = useSpace();
   const [status, setStatus] = useState("");
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
   useEffect(() => {
-    document.title = "Commandes, administration BotolaPass";
-  }, []);
+    document.title = isClub ? "Commandes, espace club BotolaPass" : "Commandes, administration BotolaPass";
+  }, [isClub]);
   useEffect(() => {
     const t = setTimeout(() => {
       setSearch(input.trim());
@@ -24,12 +26,12 @@ export default function Orders() {
     return () => clearTimeout(t);
   }, [input]);
 
-  const { data, meta, loading, error, reload } = useFetch("/admin/orders", { page, limit: LIMIT, ...(status && { status }), ...(search && { search }) });
+  const { data, meta, loading, error, reload } = useFetch(`${base}/orders`, { page, limit: LIMIT, ...(status && { status }), ...(search && { search }) });
   const pages = Math.max(1, Math.ceil((meta?.total || 0) / LIMIT));
 
   return (
     <>
-      <PageHeader title="Commandes" subtitle="Toutes les réservations des supporters et l'état de leur paiement CTM." />
+      <PageHeader title="Commandes" subtitle={isClub ? "Les réservations faites pour tes matchs et l'état de leur paiement CTM." : "Toutes les réservations des supporters et l'état de leur paiement CTM."} />
       <div className="mb-5 flex flex-wrap items-end gap-4">
         <Field className="w-full sm:w-80" label="Rechercher" type="search" placeholder="Nom, email, téléphone ou référence" value={input} onChange={(e) => setInput(e.target.value)} />
         <Segmented label="Statut" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={FILTERS.map(([value, label]) => ({ value, label }))} />

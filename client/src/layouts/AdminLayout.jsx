@@ -4,16 +4,28 @@ import { useAuth } from "../context/AuthContext";
 import Logo from "../components/Logo";
 import Icon from "../components/Icon";
 import { cx } from "../lib/cx";
+import { SpaceContext, useSpace } from "../lib/space";
 
-const NAV = [
-  ["/admin", "Tableau de bord", "dashboard", true],
-  ["/admin/matches", "Matchs", "calendar"],
-  ["/admin/stadiums", "Stades et zones", "stadium"],
-  ["/admin/orders", "Commandes", "receipt"],
-  ["/admin/users", "Utilisateurs", "users"],
-];
+const NAVS = {
+  admin: [
+    ["/admin", "Tableau de bord", "dashboard", true],
+    ["/admin/clubs", "Clubs", "shield"],
+    ["/admin/matches", "Matchs", "calendar"],
+    ["/admin/orders", "Commandes", "receipt"],
+    ["/admin/users", "Supporters", "users"],
+  ],
+  club: [
+    ["/club", "Tableau de bord", "dashboard", true],
+    ["/club/matches", "Mes matchs", "calendar"],
+    ["/club/stadium", "Mon stade", "stadium"],
+    ["/club/orders", "Commandes", "receipt"],
+    ["/club/customers", "Clients", "users"],
+  ],
+};
 
 function Nav({ onNavigate }) {
+  const { isClub } = useSpace();
+  const NAV = NAVS[isClub ? "club" : "admin"];
   return (
     <nav aria-label="Administration" className="space-y-1">
       {NAV.map(([to, label, icon, end]) => (
@@ -38,12 +50,13 @@ function Nav({ onNavigate }) {
 
 function SidebarBody({ onNavigate }) {
   const { user, logout } = useAuth();
+  const { base, isClub } = useSpace();
   const navigate = useNavigate();
   return (
     <div className="flex h-full flex-col text-white">
       <div className="px-5 pb-6 pt-6">
-        <Logo to="/admin" wordClass="text-[1.45rem]" size={32} />
-        <p className="mt-2 text-sm text-gold-300/80">Espace administrateur</p>
+        <Logo to={base} wordClass="text-[1.45rem]" size={32} />
+        <p className="mt-2 text-sm text-gold-300/80">{isClub ? `Espace club, ${user?.club?.name || ""}` : "Espace administrateur"}</p>
       </div>
       <div className="flex-1 px-3"><Nav onNavigate={onNavigate} /></div>
       <div className="space-y-1 border-t border-white/10 p-4">
@@ -62,7 +75,8 @@ function SidebarBody({ onNavigate }) {
   );
 }
 
-export default function AdminLayout() {
+export default function AdminLayout({ space = "admin" }) {
+  const ctx = { base: `/${space}`, isClub: space === "club" };
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
 
@@ -75,12 +89,13 @@ export default function AdminLayout() {
   }, [open]);
 
   return (
+    <SpaceContext.Provider value={ctx}>
     <div className="min-h-screen bg-mist lg:pl-64">
       <a href="#admin-main" className="skip-link">Aller au contenu</a>
       <aside className="zellige fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-white/8 bg-navy-800 lg:block"><SidebarBody /></aside>
 
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-navy-800/90 px-4 text-white backdrop-blur-lg lg:hidden">
-        <Logo to="/admin" size={28} wordClass="text-[1.3rem]" />
+        <Logo to={ctx.base} size={28} wordClass="text-[1.3rem]" />
         <button type="button" onClick={() => setOpen(true)} className="-mr-2 rounded-md p-2 hover:bg-white/10" aria-label="Ouvrir le menu" aria-expanded={open}>
           <Icon name="menu" size={24} />
         </button>
@@ -100,5 +115,6 @@ export default function AdminLayout() {
         <Outlet />
       </main>
     </div>
+    </SpaceContext.Provider>
   );
 }

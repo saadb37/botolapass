@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const matchSchema = new mongoose.Schema(
   {
+    club: { type: mongoose.Schema.Types.ObjectId, ref: "Club", index: true }, // the home club that owns the match
     competition: { type: String, required: true, trim: true },
     homeTeam: { type: String, required: true, trim: true },
     awayTeam: { type: String, required: true, trim: true },

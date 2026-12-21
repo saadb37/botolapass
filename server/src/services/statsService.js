@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const Order = require("../models/Order");
+const Match = require("../models/Match");
 const Payment = require("../models/Payment");
 const Zone = require("../models/Zone");
 
@@ -73,26 +74,34 @@ function populateOrders(query) {
     .populate("zone", "name");
 }
 
-async function getStats() {
-  const Match = require("../models/Match");
+// Orders of a club = orders placed on the matches it owns.
+async function orderScope(clubId) {
+  if (!clubId) return {};
+  return { match: { $in: await Match.find({ club: clubId }).distinct("_id") } };
+}
+
+// clubId set: numbers for that club only. Without it: the whole platform.
+async function getStats({ clubId } = {}) {
   const User = require("../models/User");
   const { expireOldPendingOrders } = require("./stock");
   await expireOldPendingOrders();
 
+  const scope = await orderScope(clubId);
+  const matchScope = clubId ? { club: clubId } : {};
   const now = new Date();
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const start = new Date(today.getTime() - 13 * 86400000);
 
   const [totals, byStatus, upcoming, usersCount, daily, recent] = await Promise.all([
     Order.aggregate([
-      { $match: { status: "CONFIRMED" } },
+      { $match: { status: "CONFIRMED", ...scope } },
       { $group: { _id: null, revenueMAD: { $sum: "$totalMAD" }, tickets: { $sum: "$quantity" } } },
     ]),
-    Order.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
-    Match.find({ kickoffAt: { $gte: now }, status: { $in: ["SCHEDULED", "OPEN"] } }).lean(),
-    User.countDocuments({}),
+    Order.aggregate([{ $match: scope }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
+    Match.find({ ...matchScope, kickoffAt: { $gte: now }, status: { $in: ["SCHEDULED", "OPEN"] } }).lean(),
+    clubId ? Order.distinct("user", scope).then((u) => u.length) : User.countDocuments({ role: "USER" }),
     Order.aggregate([
-      { $match: { status: "CONFIRMED", createdAt: { $gte: start } } },
+      { $match: { status: "CONFIRMED", createdAt: { $gte: start }, ...scope } },
       {
         $group: {
           _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } },
@@ -101,7 +110,7 @@ async function getStats() {
         },
       },
     ]),
-    populateOrders(Order.find({}).sort({ createdAt: -1 }).limit(8)).lean(),
+    populateOrders(Order.find(scope).sort({ createdAt: -1 }).limit(8)).lean(),
   ]);
 
   const ordersByStatus = { PENDING: 0, CONFIRMED: 0, FAILED: 0, CANCELLED: 0, EXPIRED: 0 };
@@ -146,7 +155,24 @@ async function getStats() {
     salesByDay.push({ date, tickets: d ? d.tickets : 0, revenueMAD: d ? d.revenueMAD : 0 });
   }
 
+  let byClub;
+  if (!clubId) {
+    const Club = require("../models/Club");
+    const [clubs, ms, allSales] = await Promise.all([Club.find({}).lean(), Match.find({}).select("club").lean(), getSalesByMatch()]);
+    const per = new Map(clubs.map((c) => [String(c._id), { _id: c._id, name: c.name, short: c.short, sold: 0, revenueMAD: 0 }]));
+    for (const m of ms) {
+      const row = m.club && per.get(String(m.club));
+      const sale = allSales.get(String(m._id));
+      if (row && sale) {
+        row.sold += sale.sold;
+        row.revenueMAD += sale.revenueMAD;
+      }
+    }
+    byClub = [...per.values()].sort((a, b) => b.revenueMAD - a.revenueMAD);
+  }
+
   return {
+    byClub,
     revenueMAD: totals[0]?.revenueMAD || 0,
     ticketsSold: totals[0]?.tickets || 0,
     ordersTotal,
@@ -167,5 +193,6 @@ module.exports = {
   formatAdminOrders,
   populateOrders,
   getStats,
+  orderScope,
   pct,
 };

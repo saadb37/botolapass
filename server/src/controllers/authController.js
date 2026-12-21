@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+const Club = require("../models/Club");
 
 function signToken(user) {
   return jwt.sign({ userId: user._id, role: user.role }, process.env.JWT_SECRET, {
@@ -8,7 +9,7 @@ function signToken(user) {
   });
 }
 
-function safeUser(user) {
+function safeUser(user, club) {
   return {
     id: user._id,
     name: user.name,
@@ -16,7 +17,12 @@ function safeUser(user) {
     phone: user.phone,
     cin: user.cin,
     role: user.role,
+    club: club ? { id: club._id, name: club.name, short: club.short } : undefined,
   };
+}
+
+async function clubOf(user) {
+  return user.role === "CLUB" && user.club ? Club.findById(user.club).select("name short isActive").lean() : null;
 }
 
 exports.register = async (req, res, next) => {
@@ -60,17 +66,20 @@ exports.login = async (req, res, next) => {
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) return res.status(401).json({ success: false, message: "Invalid credentials" });
 
+    const club = await clubOf(user);
+    if (club && club.isActive === false) return res.status(403).json({ success: false, message: "Account disabled" });
+
     const token = signToken(user);
-    res.json({ success: true, data: { token, user: safeUser(user) } });
+    res.json({ success: true, data: { token, user: safeUser(user, club) } });
   } catch (err) {
     next(err);
   }
 };
 
-exports.me = async (req, res) => {
-  const u = req.user;
-  res.json({
-    success: true,
-    data: { id: u._id, name: u.name, email: u.email, phone: u.phone, cin: u.cin, role: u.role },
-  });
+exports.me = async (req, res, next) => {
+  try {
+    res.json({ success: true, data: safeUser(req.user, await clubOf(req.user)) });
+  } catch (err) {
+    next(err);
+  }
 };
