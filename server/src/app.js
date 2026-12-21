@@ -9,7 +9,6 @@ const orderRoutes = require("./routes/orders");
 const paymentRoutes = require("./routes/payments");
 const ticketRoutes = require("./routes/tickets");
 const adminRoutes = require("./routes/admin");
-const rateLimit = require("./middlewares/rateLimit");
 const errorHandler = require("./middlewares/errorHandler");
 
 const app = express();
@@ -18,7 +17,6 @@ app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:5173", credentials: true }));
 app.use(express.json());
 app.use(morgan("dev"));
-app.use("/api/v1", rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
 
 app.get("/api/v1/health", (req, res) => {
   res.json({ success: true, data: { status: "ok" } });

@@ -1,122 +1,171 @@
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
-const Ticket = require("../models/Ticket");
-const Match = require("../models/Match");
+const Payment = require("../models/Payment");
 const Zone = require("../models/Zone");
-const User = require("../models/User");
-const { expireOldPendingOrders } = require("./stock");
 
-/**
- * Compute dashboard KPIs, match fill rates, and daily revenue via MongoDB aggregations.
- */
-async function getDashboardStats() {
-  await expireOldPendingOrders();
-  const now = new Date();
+const oid = (id) => new mongoose.Types.ObjectId(String(id));
 
-  const [
-    revenueAgg,
-    ordersByStatusAgg,
-    ticketsSoldCount,
-    upcomingMatchesCount,
-    activeUsersCount,
-    totalUsersCount,
-    matches,
-    zones,
-    confirmedByMatchAgg,
-    revenueByDayAgg,
-  ] = await Promise.all([
-    Order.aggregate([
-      { $match: { status: "CONFIRMED" } },
-      { $group: { _id: null, totalRevenueMAD: { $sum: "$totalMAD" }, confirmedOrders: { $sum: 1 }, ticketsFromOrders: { $sum: "$quantity" } } },
-    ]),
-    Order.aggregate([
-      { $group: { _id: "$status", count: { $sum: 1 }, totalMAD: { $sum: "$totalMAD" } } },
-    ]),
-    Ticket.countDocuments({ status: { $ne: "CANCELLED" } }),
-    Match.countDocuments({ isArchived: { $ne: true }, kickoffAt: { $gte: now }, status: { $in: ["SCHEDULED", "OPEN"] } }),
-    User.countDocuments({ role: "USER", isActive: { $ne: false } }),
-    User.countDocuments({ role: "USER" }),
-    Match.find({ isArchived: { $ne: true } }).populate("stadium").sort({ kickoffAt: 1 }).lean(),
-    Zone.find({}).lean(),
-    Order.aggregate([
-      { $match: { status: "CONFIRMED" } },
-      { $group: { _id: "$match", ticketsSold: { $sum: "$quantity" }, revenueMAD: { $sum: "$totalMAD" } } },
-    ]),
-    Order.aggregate([
-      { $match: { status: "CONFIRMED" } },
-      {
-        $group: {
-          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
-          revenueMAD: { $sum: "$totalMAD" },
-          orders: { $sum: 1 },
-          tickets: { $sum: "$quantity" },
-        },
-      },
-      { $sort: { _id: 1 } },
-      { $limit: 14 },
-    ]),
+function escapeRegex(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Map(String(stadiumId) -> total capacity)
+async function getCapacityByStadium(stadiumIds) {
+  const match = stadiumIds ? { stadium: { $in: stadiumIds.map(oid) } } : {};
+  const rows = await Zone.aggregate([
+    { $match: match },
+    { $group: { _id: "$stadium", capacity: { $sum: "$capacity" } } },
   ]);
+  return new Map(rows.map((r) => [String(r._id), r.capacity]));
+}
 
-  const capacityByStadium = {};
-  for (const z of zones) {
-    const sid = String(z.stadium);
-    capacityByStadium[sid] = (capacityByStadium[sid] || 0) + z.capacity;
-  }
+// Map(String(matchId) -> { sold, revenueMAD }) from CONFIRMED orders
+async function getSalesByMatch(matchIds) {
+  const match = { status: "CONFIRMED" };
+  if (matchIds) match.match = { $in: matchIds.map(oid) };
+  const rows = await Order.aggregate([
+    { $match: match },
+    { $group: { _id: "$match", sold: { $sum: "$quantity" }, revenueMAD: { $sum: "$totalMAD" } } },
+  ]);
+  return new Map(rows.map((r) => [String(r._id), { sold: r.sold, revenueMAD: r.revenueMAD }]));
+}
 
-  const soldMap = {};
-  for (const row of confirmedByMatchAgg) {
-    soldMap[String(row._id)] = { ticketsSold: row.ticketsSold, revenueMAD: row.revenueMAD };
-  }
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 
-  const fillRatePerMatch = matches.map((m) => {
-    const sid = String(m.stadium?._id || m.stadium);
-    const totalCapacity = capacityByStadium[sid] || 0;
-    const stats = soldMap[String(m._id)] || { ticketsSold: 0, revenueMAD: 0 };
-    const fillRatePct = totalCapacity > 0 ? Math.min(100, Math.round((stats.ticketsSold / totalCapacity) * 1000) / 10) : 0;
+// Admin order item shape. `orders` must have user/match/zone populated.
+async function formatAdminOrders(orders) {
+  const payments = await Payment.find({ order: { $in: orders.map((o) => o._id) } }).lean();
+  const byOrder = new Map(payments.map((p) => [String(p.order), p]));
+  return orders.map((o) => {
+    const p = byOrder.get(String(o._id));
     return {
-      matchId: m._id,
-      label: `${m.homeTeam} vs ${m.awayTeam}`,
-      competition: m.competition,
-      stadium: m.stadium?.name || "-",
-      kickoffAt: m.kickoffAt,
-      status: m.status,
-      totalCapacity,
-      ticketsSold: stats.ticketsSold,
-      revenueMAD: stats.revenueMAD,
-      fillRatePct,
+      _id: o._id,
+      status: o.status,
+      quantity: o.quantity,
+      unitPriceMAD: o.unitPriceMAD,
+      totalMAD: o.totalMAD,
+      createdAt: o.createdAt,
+      expiresAt: o.expiresAt,
+      user: o.user
+        ? { _id: o.user._id, name: o.user.name, email: o.user.email, phone: o.user.phone }
+        : null,
+      match: o.match
+        ? {
+            _id: o.match._id,
+            homeTeam: o.match.homeTeam,
+            awayTeam: o.match.awayTeam,
+            competition: o.match.competition,
+            kickoffAt: o.match.kickoffAt,
+          }
+        : null,
+      zone: o.zone ? { _id: o.zone._id, name: o.zone.name } : null,
+      payment: p
+        ? { reference: p.reference, agencyCode: p.agencyCode, status: p.status, paidAt: p.paidAt || null }
+        : null,
     };
   });
+}
 
-  const avgFillRatePct =
-    fillRatePerMatch.length > 0
-      ? Math.round((fillRatePerMatch.reduce((acc, m) => acc + m.fillRatePct, 0) / fillRatePerMatch.length) * 10) / 10
-      : 0;
+function populateOrders(query) {
+  return query
+    .populate("user", "name email phone")
+    .populate("match", "homeTeam awayTeam competition kickoffAt")
+    .populate("zone", "name");
+}
 
-  const ordersByStatus = {};
-  for (const s of ordersByStatusAgg) {
-    ordersByStatus[s._id] = { count: s.count, totalMAD: s.totalMAD };
+async function getStats() {
+  const Match = require("../models/Match");
+  const User = require("../models/User");
+  const { expireOldPendingOrders } = require("./stock");
+  await expireOldPendingOrders();
+
+  const now = new Date();
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const start = new Date(today.getTime() - 13 * 86400000);
+
+  const [totals, byStatus, upcoming, usersCount, daily, recent] = await Promise.all([
+    Order.aggregate([
+      { $match: { status: "CONFIRMED" } },
+      { $group: { _id: null, revenueMAD: { $sum: "$totalMAD" }, tickets: { $sum: "$quantity" } } },
+    ]),
+    Order.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+    Match.find({ kickoffAt: { $gte: now }, status: { $in: ["SCHEDULED", "OPEN"] } }).lean(),
+    User.countDocuments({}),
+    Order.aggregate([
+      { $match: { status: "CONFIRMED", createdAt: { $gte: start } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } },
+          tickets: { $sum: "$quantity" },
+          revenueMAD: { $sum: "$totalMAD" },
+        },
+      },
+    ]),
+    populateOrders(Order.find({}).sort({ createdAt: -1 }).limit(8)).lean(),
+  ]);
+
+  const ordersByStatus = { PENDING: 0, CONFIRMED: 0, FAILED: 0, CANCELLED: 0, EXPIRED: 0 };
+  let ordersTotal = 0;
+  for (const r of byStatus) {
+    ordersByStatus[r._id] = r.n;
+    ordersTotal += r.n;
   }
 
-  const revSummary = revenueAgg[0] || { totalRevenueMAD: 0, confirmedOrders: 0, ticketsFromOrders: 0 };
+  const upIds = upcoming.map((m) => m._id);
+  const [sales, capByStadium] = await Promise.all([
+    getSalesByMatch(upIds),
+    getCapacityByStadium([...new Set(upcoming.map((m) => String(m.stadium)))]),
+  ]);
+
+  let sold = 0;
+  let cap = 0;
+  const rows = upcoming.map((m) => {
+    const s = sales.get(String(m._id)) || { sold: 0, revenueMAD: 0 };
+    const capacity = capByStadium.get(String(m.stadium)) || 0;
+    sold += s.sold;
+    cap += capacity;
+    return {
+      _id: m._id,
+      homeTeam: m.homeTeam,
+      awayTeam: m.awayTeam,
+      competition: m.competition,
+      kickoffAt: m.kickoffAt,
+      sold: s.sold,
+      capacity,
+      fillRate: pct(s.sold, capacity),
+      revenueMAD: s.revenueMAD,
+    };
+  });
+  const topMatches = rows.sort((a, b) => b.revenueMAD - a.revenueMAD).slice(0, 5);
+
+  const dayMap = new Map(daily.map((d) => [d._id, d]));
+  const salesByDay = [];
+  for (let i = 0; i < 14; i++) {
+    const date = new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10);
+    const d = dayMap.get(date);
+    salesByDay.push({ date, tickets: d ? d.tickets : 0, revenueMAD: d ? d.revenueMAD : 0 });
+  }
 
   return {
-    kpis: {
-      totalRevenueMAD: revSummary.totalRevenueMAD,
-      confirmedOrders: revSummary.confirmedOrders,
-      ticketsSold: ticketsSoldCount || revSummary.ticketsFromOrders,
-      upcomingMatches: upcomingMatchesCount,
-      activeUsers: activeUsersCount,
-      totalUsers: totalUsersCount,
-      avgFillRatePct,
-    },
+    revenueMAD: totals[0]?.revenueMAD || 0,
+    ticketsSold: totals[0]?.tickets || 0,
+    ordersTotal,
     ordersByStatus,
-    fillRatePerMatch,
-    revenueByDay: revenueByDayAgg.map((d) => ({
-      date: d._id,
-      revenueMAD: d.revenueMAD,
-      orders: d.orders,
-      tickets: d.tickets,
-    })),
+    upcomingMatches: upcoming.length,
+    usersCount,
+    fillRate: pct(sold, cap),
+    salesByDay,
+    topMatches,
+    recentOrders: await formatAdminOrders(recent),
   };
 }
 
-module.exports = { getDashboardStats };
+module.exports = {
+  escapeRegex,
+  getCapacityByStadium,
+  getSalesByMatch,
+  formatAdminOrders,
+  populateOrders,
+  getStats,
+  pct,
+};

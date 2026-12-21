@@ -62,3 +62,24 @@ Client runs on `http://localhost:5173` (default).
 - `develop`: integration branch.
 - Feature branches: `feature/<espace>-<topic>` (e.g. `feature/supporter-auth`).
 - Open PRs into `develop`, get review, squash merge.
+
+
+## Demo data and logins
+
+```bash
+cd server && npm run seed
+```
+
+All demo accounts use the password `password123`:
+
+- Admin: `admin@botolapass.ma` (opens the administrator space at `/admin`)
+- Supporters: `yassine@example.com`, `sara@example.com`
+
+The seed creates matches relative to the current time, including one that kicks off in about 3 hours so the H-4 QR rule is already unlocked.
+
+## Interface
+
+- **Supporter space**: home, match catalogue with filters, match page with an interactive stadium map, checkout with a 15-minute hold, tickets with a locked QR until H-4, account and order history.
+- **Administrator space** (`/admin`): dashboard, matches, stadiums and zones, orders, users.
+- Fonts (Big Shoulders Display, Hanken Grotesk) are self-hosted through `@fontsource-variable`, so the client needs no external font service.
+- Stock is counted per match and per zone, so two matches in the same stadium never share seats.
