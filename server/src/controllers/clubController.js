@@ -5,6 +5,7 @@ const Zone = require("../models/Zone");
 const Order = require("../models/Order");
 const Ticket = require("../models/Ticket");
 const User = require("../models/User");
+const cleanLogo = require("../utils/logo");
 const { expireOldPendingOrders, getTakenByMatchZone } = require("../services/stock");
 
 // Routes under /club. req.club / req.clubId are set by the clubScope middleware.
@@ -29,7 +30,7 @@ async function profile(club) {
     Zone.find({ stadium: club.stadium }).sort({ name: 1 }).lean(),
   ]);
   return {
-    club: { _id: club._id, name: club.name, short: club.short },
+    club: { _id: club._id, name: club.name, short: club.short, logo: club.logo || null },
     stadium: stadium ? { _id: stadium._id, name: stadium.name, city: stadium.city, address: stadium.address } : null,
     zones: zones.map(zoneDto),
     capacity: zones.reduce((a, z) => a + z.capacity, 0),
@@ -40,6 +41,16 @@ exports.profile = profile;
 
 exports.me = async (req, res, next) => {
   try {
+    res.json({ success: true, data: await profile(req.club) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.setLogo = async (req, res, next) => {
+  try {
+    req.club.logo = cleanLogo(req.body?.logo) || undefined;
+    await req.club.save();
     res.json({ success: true, data: await profile(req.club) });
   } catch (err) {
     next(err);

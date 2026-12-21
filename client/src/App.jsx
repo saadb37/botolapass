@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./components/Toast";
+import ClubLogosProvider from "./context/ClubLogosProvider";
 import PublicLayout from "./layouts/PublicLayout";
 import AdminLayout from "./layouts/AdminLayout";
 import { RequireAdmin, RequireAuth, RequireClub } from "./routes/guards";
@@ -28,6 +29,7 @@ export default function App() {
   return (
     <AuthProvider>
       <ToastProvider>
+        <ClubLogosProvider>
         <BrowserRouter>
           <Routes>
             <Route element={<PublicLayout />}>
@@ -68,6 +70,7 @@ export default function App() {
             </Route>
           </Routes>
         </BrowserRouter>
+        </ClubLogosProvider>
       </ToastProvider>
     </AuthProvider>
   );

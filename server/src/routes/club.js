@@ -10,6 +10,7 @@ router.use(auth, role("CLUB"), clubScope);
 
 router.get("/me", ctrl.me);
 router.put("/stadium", ctrl.updateStadium);
+router.put("/logo", ctrl.setLogo);
 router.post("/zones", ctrl.createZone);
 router.put("/zones/:id", ctrl.updateZone);
 router.delete("/zones/:id", ctrl.deleteZone);

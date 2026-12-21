@@ -6,6 +6,7 @@ const Zone = require("../models/Zone");
 const Match = require("../models/Match");
 const User = require("../models/User");
 const stats = require("../services/statsService");
+const cleanLogo = require("../utils/logo");
 
 // Super-admin only: create and manage the club accounts.
 
@@ -49,6 +50,7 @@ async function present(clubs) {
       _id: c._id,
       name: c.name,
       short: c.short,
+      logo: c.logo || null,
       isActive: c.isActive !== false,
       email: login.get(String(c._id)) || null,
       stadium: s ? { name: s.name, city: s.city, address: s.address } : null,
@@ -89,7 +91,7 @@ exports.create = async (req, res, next) => {
       { stadium: made.stadium._id, name: "Sud", priceMAD: 30, capacity: 1000, gate: "S1" },
       { stadium: made.stadium._id, name: "Centrale", priceMAD: 100, capacity: 500, gate: "C1" },
     ]);
-    made.club = await Club.create({ name, short: str(b.short) || shortOf(name), stadium: made.stadium._id });
+    made.club = await Club.create({ name, short: str(b.short) || shortOf(name), stadium: made.stadium._id, logo: b.logo ? cleanLogo(b.logo) : undefined });
     made.user = await User.create({
       name: `Compte ${name}`,
       email,
@@ -132,6 +134,7 @@ exports.update = async (req, res, next) => {
         await Match.updateMany({ club: club._id }, { $set: { homeTeam: name } });
       }
     }
+    if (b.logo !== undefined) club.logo = cleanLogo(b.logo) || undefined;
     if (b.short !== undefined) club.short = str(b.short) || shortOf(club.name);
     if (b.email !== undefined) {
       const email = str(b.email).toLowerCase();

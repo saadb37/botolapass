@@ -59,7 +59,8 @@ Everything is scoped to the club of the logged-in account (`user.club`); another
 - `GET /club/stats`, `GET /club/orders` → same shapes as `/admin/stats` and `/admin/orders`, restricted to the club's matches (no `byClub`; `usersCount` = distinct customers).
 - `GET /club/matches`, `PUT /club/matches/:id`, `DELETE /club/matches/:id` → as admin, own matches only.
 - `POST /club/matches` `{ competition, awayTeam, kickoffAt, status? }` → `201`. `homeTeam` is the club's name and `stadium` is the club's stadium, both set by the server. `400` if the opponent is the club itself.
+- `PUT /club/logo` `{ logo }` → profile. `logo` = PNG/JPEG/WebP data URL or https link, 600 KB max, `""` clears it. The super-admin sets it with `logo` on `POST`/`PUT /admin/clubs`.
 - `GET /club/customers?search=` → `[{ _id, name, email, phone, ordersCount, ticketsCount, spentMAD, lastOrderAt }]` for supporters who ordered on the club's matches (no CIN).
 
 ## Clubs (public)
-- `GET /clubs` → `[{ _id, name, short, city }]` of active clubs, used to suggest the opponent when creating a match.
+- `GET /clubs` → `[{ _id, name, short, logo, city }]` of active clubs, used to suggest the opponent when creating a match.

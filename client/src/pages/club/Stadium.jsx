@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import StadiumMap from "../../components/StadiumMap";
 import { Reveal } from "../../components/motion";
+import LogoField from "../../components/LogoField";
+import { useClubLogos } from "../../lib/clubLogos";
 import api from "../../api/client";
 import ConfirmModal from "../../components/admin/ConfirmModal";
 import { Button, EmptyState, ErrorNote, Field, Modal, PageHeader, Skeleton } from "../../components/ui";
@@ -64,6 +66,22 @@ const ZONE_FIELDS = [
 export default function Stadium() {
   const toast = useToast();
   const { data, loading, error, reload } = useFetch("/club/me");
+  const { reload: reloadLogos } = useClubLogos();
+  const [logoBusy, setLogoBusy] = useState(false);
+
+  const saveLogo = async (logo) => {
+    setLogoBusy(true);
+    try {
+      await api.put("/club/logo", { logo });
+      toast.success(logo ? "Logo enregistré" : "Logo retiré");
+      reloadLogos();
+      reload();
+    } catch (e) {
+      toast.error(errMsg(e, "Enregistrement du logo impossible."));
+    } finally {
+      setLogoBusy(false);
+    }
+  };
   const [modal, setModal] = useState(null); // { kind: 'stadium' | 'zone', zone? }
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -127,6 +145,10 @@ export default function Stadium() {
               <h2 className="font-display text-4xl font-extrabold leading-none text-white">{st?.name}</h2>
               <p className="mt-1 text-muted">{st?.city}{st?.address ? `, ${st.address}` : ""}</p>
               <p className="mt-3 font-display text-3xl font-extrabold text-gold-300 tnum">{fmtInt(data.capacity)} <span className="text-lg font-bold text-muted">places au total</span></p>
+            </Reveal>
+
+            <Reveal className="mt-6 rounded-xl border border-line bg-card p-5">
+              <LogoField name={data.club.name} value={data.club.logo || ""} onChange={saveLogo} disabled={logoBusy} />
             </Reveal>
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">

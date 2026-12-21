@@ -8,13 +8,16 @@ import { errMsg } from "../../lib/api";
 import { fmtInt, fmtMAD } from "../../lib/format";
 import { useToast } from "../../lib/toastContext";
 import { useFetch } from "../../lib/useFetch";
+import LogoField from "../../components/LogoField";
+import { useClubLogos } from "../../lib/clubLogos";
 
-const EMPTY = { name: "", short: "", email: "", password: "", stadiumName: "", stadiumCity: "", stadiumAddress: "" };
+const EMPTY = { logo: "", name: "", short: "", email: "", password: "", stadiumName: "", stadiumCity: "", stadiumAddress: "" };
 
 function ClubForm({ editing, onClose, onSaved }) {
   const toast = useToast();
+  const { reload: reloadLogos } = useClubLogos();
   const [form, setForm] = useState(
-    editing ? { ...EMPTY, name: editing.name, short: editing.short || "", email: editing.email || "" } : EMPTY
+    editing ? { ...EMPTY, logo: editing.logo || "", name: editing.name, short: editing.short || "", email: editing.email || "" } : EMPTY
   );
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
@@ -36,17 +39,19 @@ function ClubForm({ editing, onClose, onSaved }) {
     setError("");
     try {
       if (editing) {
-        await api.put(`/admin/clubs/${editing._id}`, { name: form.name, short: form.short, email: form.email });
+        await api.put(`/admin/clubs/${editing._id}`, { name: form.name, short: form.short, email: form.email, logo: form.logo });
       } else {
         await api.post("/admin/clubs", {
           name: form.name,
           short: form.short,
+          logo: form.logo,
           email: form.email,
           password: form.password,
           stadium: { name: form.stadiumName, city: form.stadiumCity, address: form.stadiumAddress },
         });
       }
       toast.success(editing ? "Club modifié" : "Compte club créé");
+      reloadLogos();
       onSaved();
     } catch (e) {
       setError(errMsg(e, "Enregistrement impossible."));
@@ -64,6 +69,7 @@ function ClubForm({ editing, onClose, onSaved }) {
       footer={<><Button variant="outline" onClick={onClose} disabled={busy}>Annuler</Button><Button onClick={save} loading={busy}>{editing ? "Enregistrer" : "Créer le compte"}</Button></>}
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2"><LogoField name={form.name} value={form.logo} onChange={(logo) => setForm({ ...form, logo })} disabled={busy} /></div>
         <Field label="Nom du club" value={form.name} onChange={set("name")} error={errors.name} />
         <Field label="Sigle" value={form.short} onChange={set("short")} maxLength={5} hint="3 à 5 lettres, par exemple RCA." />
         <Field className={editing ? "sm:col-span-2" : ""} label="Email de connexion" type="email" value={form.email} onChange={set("email")} error={errors.email} />
@@ -160,7 +166,7 @@ export default function Clubs() {
                 <tr key={c._id} className="group">
                   <td className={td}>
                     <div className="flex items-center gap-3">
-                      <TeamCrest name={c.name} size={28} />
+                      <TeamCrest name={c.name} size={28} logo={c.logo || undefined} />
                       <div className="min-w-0"><p className="font-semibold">{c.name}</p><p className="truncate text-sm text-muted">{c.email}</p></div>
                     </div>
                   </td>
