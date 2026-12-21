@@ -52,7 +52,7 @@ export default function Register() {
     <AuthShell
       title="Créer un compte"
       intro="Ton billet sera nominatif : utilise les informations de ta pièce d'identité."
-      footer={<>Déjà inscrit ? <Link to="/login" state={location.state} className="font-semibold text-atlas-800 underline underline-offset-2">Se connecter</Link></>}
+      footer={<>Déjà inscrit ? <Link to="/login" state={location.state} className="font-semibold text-gold-300 underline underline-offset-2">Se connecter</Link></>}
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
         <Field label="Nom complet" autoComplete="name" value={form.name} onChange={set("name")} error={errors.name} />

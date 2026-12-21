@@ -41,10 +41,10 @@ export default function MyTickets() {
 
   return (
     <>
-      <section className="on-dark zellige bg-atlas-800 text-white">
+      <section className="zellige bg-navy-700 text-white">
         <div className="mx-auto max-w-5xl px-4 pb-8 pt-12 sm:px-6">
           <h1 className="font-display text-6xl font-black uppercase leading-[0.9] sm:text-7xl">Mes billets</h1>
-          <p className="mt-3 text-lg text-white/85">Chaque QR code s'active 4 h avant le coup d'envoi.</p>
+          <p className="mt-3 text-lg text-white/70">Chaque QR code s'active 4 h avant le coup d'envoi.</p>
         </div>
         <div className="scarf" aria-hidden="true" />
       </section>
@@ -74,12 +74,12 @@ export default function MyTickets() {
           )}
           {list.map((g) => (
             <section key={g.match._id} aria-label={`${g.match.homeTeam} contre ${g.match.awayTeam}`}>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b-2 border-atlas-900 pb-3">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b-2 border-gold-400/60 pb-3">
                 <div className="flex items-center gap-2">
                   <TeamCrest name={g.match.homeTeam} size={34} />
                   <TeamCrest name={g.match.awayTeam} size={34} />
                 </div>
-                <h2 className="font-display text-4xl font-extrabold leading-none text-atlas-900">{g.match.homeTeam} contre {g.match.awayTeam}</h2>
+                <h2 className="font-display text-4xl font-extrabold leading-none text-white">{g.match.homeTeam} contre {g.match.awayTeam}</h2>
                 <p className="flex items-center gap-2 text-muted sm:ml-auto"><Icon name="calendar" size={16} />{fmtDayLong(g.match.kickoffAt)}, {fmtTime(g.match.kickoffAt)}</p>
               </div>
               <p className="mt-2 flex items-center gap-2 text-muted"><Icon name="pin" size={16} />{g.match.stadium?.name}, {g.match.stadium?.city}</p>

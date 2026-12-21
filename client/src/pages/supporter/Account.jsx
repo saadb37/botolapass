@@ -32,9 +32,9 @@ export default function Account() {
 
   return (
     <>
-      <section className="on-dark zellige bg-atlas-800 text-white">
+      <section className="zellige bg-navy-700 text-white">
         <div className="mx-auto flex max-w-5xl items-center gap-5 px-4 pb-8 pt-12 sm:px-6">
-          <span className="grid size-20 shrink-0 place-items-center rounded-full bg-flood-400 font-display text-5xl font-black text-atlas-950">{initials(user.name)}</span>
+          <span className="grid size-20 shrink-0 place-items-center rounded-full bg-gold-400 font-display text-5xl font-black text-navy-950">{initials(user.name)}</span>
           <div className="min-w-0">
             <h1 className="truncate font-display text-5xl font-black uppercase leading-none sm:text-6xl">{user.name}</h1>
             <p className="mt-1 truncate text-white/80">{user.role === "ADMIN" ? "Administrateur" : "Supporter"}</p>
@@ -45,8 +45,8 @@ export default function Account() {
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[320px_1fr]">
         <section aria-labelledby="profile-title">
-          <h2 id="profile-title" className="font-display text-3xl font-extrabold leading-none text-atlas-900">Mes informations</h2>
-          <dl className="mt-4 rounded-sm border border-line bg-white px-5">
+          <h2 id="profile-title" className="font-display text-3xl font-extrabold leading-none text-white">Mes informations</h2>
+          <dl className="mt-4 rounded-lg border border-line bg-card px-5">
             <Info label="Email" value={user.email} />
             <Info label="Téléphone" value={user.phone} />
             <Info label="CIN" value={user.cin} />
@@ -58,7 +58,7 @@ export default function Account() {
         </section>
 
         <section aria-labelledby="orders-title">
-          <h2 id="orders-title" className="font-display text-3xl font-extrabold leading-none text-atlas-900">Historique des commandes</h2>
+          <h2 id="orders-title" className="font-display text-3xl font-extrabold leading-none text-white">Historique des commandes</h2>
           <div className="mt-4">
             {loading && <Skeleton className="h-48 w-full" />}
             {error && <ErrorNote>{error}</ErrorNote>}
@@ -68,7 +68,7 @@ export default function Account() {
               </EmptyState>
             )}
             {orders.length > 0 && (
-              <ul className="divide-y divide-line overflow-hidden rounded-sm border border-line bg-white">
+              <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-card">
                 {orders.map((o) => {
                   const payable = o.status === "PENDING" && new Date(o.expiresAt) > Date.now();
                   return (
@@ -77,9 +77,9 @@ export default function Account() {
                         <p className="truncate font-bold text-ink">{o.match?.homeTeam} contre {o.match?.awayTeam}</p>
                         <p className="text-sm text-muted">{o.zone?.name}, {o.quantity} billet{o.quantity > 1 ? "s" : ""}. Commandé le {fmtDateTime(o.createdAt)}</p>
                       </div>
-                      <p className="font-display text-2xl font-extrabold text-atlas-900 tnum">{fmtMAD(o.totalMAD)}</p>
+                      <p className="font-display text-2xl font-extrabold text-white tnum">{fmtMAD(o.totalMAD)}</p>
                       <StatusBadge kind="order" value={o.status} />
-                      {payable && <Link to={`/checkout/${o._id}`} className="font-semibold text-flag-700 underline underline-offset-2">Payer</Link>}
+                      {payable && <Link to={`/checkout/${o._id}`} className="font-semibold text-red-300 underline underline-offset-2">Payer</Link>}
                     </li>
                   );
                 })}

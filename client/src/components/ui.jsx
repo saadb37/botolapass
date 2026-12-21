@@ -6,13 +6,13 @@ import { cx } from "../lib/cx";
 /* ---------------------------------------------------------------- Button */
 
 const VARIANTS = {
-  primary: "bg-flag-600 text-white hover:bg-flag-700 disabled:bg-flag-600/40",
-  dark: "bg-atlas-800 text-white hover:bg-atlas-900 disabled:bg-atlas-800/40",
-  outline: "border border-atlas-800/35 text-atlas-900 hover:border-atlas-800 hover:bg-atlas-50 disabled:opacity-50",
-  light: "bg-white text-atlas-900 hover:bg-atlas-50 disabled:opacity-60",
-  onDark: "border border-white/35 text-white hover:bg-white/10 disabled:opacity-60 on-dark",
-  ghost: "text-atlas-800 hover:bg-atlas-800/10 disabled:opacity-50",
-  danger: "border border-flag-600/40 bg-white text-flag-700 hover:bg-flag-100 disabled:opacity-50",
+  primary: "btn-gold btn-shine text-navy-950",
+  dark: "bg-navy-600 text-white hover:bg-navy-500 disabled:opacity-50",
+  outline: "border border-gold-400/45 text-gold-300 hover:border-gold-400 hover:bg-gold-400/10 disabled:opacity-50",
+  light: "bg-white text-navy-900 hover:bg-gold-100 disabled:opacity-60",
+  onDark: "border border-white/30 text-white hover:border-white/60 hover:bg-white/10 disabled:opacity-60",
+  ghost: "text-gold-300 hover:bg-gold-400/10 disabled:opacity-50",
+  danger: "border border-red-400/40 text-red-300 hover:bg-red-500/10 disabled:opacity-50",
 };
 const SIZES = {
   sm: "h-9 gap-1.5 px-3 text-sm",
@@ -35,7 +35,7 @@ export function Spinner({ size = 18, className }) {
  */
 export function Button({ to, href, variant = "primary", size = "md", loading = false, icon, className, children, ...rest }) {
   const cls = cx(
-    "inline-flex shrink-0 select-none items-center justify-center rounded-sm font-semibold transition-colors",
+    "inline-flex shrink-0 select-none items-center justify-center rounded-md font-bold transition-colors active:scale-[0.97]",
     VARIANTS[variant],
     SIZES[size],
     className
@@ -84,9 +84,9 @@ export function Field({ label, hint, error, as: As = "input", className, inputCl
         aria-invalid={error ? true : undefined}
         aria-describedby={note ? `${fid}-note` : undefined}
         className={cx(
-          "w-full rounded-sm border bg-white px-3 text-[15px] text-ink placeholder:text-muted/70 focus:border-atlas-700 focus:outline-none focus:ring-2 focus:ring-atlas-700/25 disabled:bg-atlas-50 disabled:text-muted",
+          "w-full rounded-md border bg-field px-3 text-[15px] text-ink placeholder:text-muted/60 transition-shadow focus:border-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-400/25 disabled:bg-navy-800 disabled:text-muted",
           As === "textarea" ? "min-h-24 py-2.5" : "h-11",
-          error ? "border-flag-600" : "border-line",
+          error ? "border-red-400" : "border-line",
           inputClassName
         )}
         {...rest}
@@ -94,7 +94,7 @@ export function Field({ label, hint, error, as: As = "input", className, inputCl
         {children}
       </As>
       {note && (
-        <p id={`${fid}-note`} className={cx("mt-1.5 text-sm", error ? "text-flag-700" : "text-muted")}>
+        <p id={`${fid}-note`} className={cx("mt-1.5 text-sm", error ? "text-red-300" : "text-muted")}>
           {note}
         </p>
       )}
@@ -105,16 +105,16 @@ export function Field({ label, hint, error, as: As = "input", className, inputCl
 /* ----------------------------------------------------------------- Badge */
 
 const TONES = {
-  good: "bg-atlas-100 text-atlas-900",
-  warn: "bg-flood-100 text-flood-700",
-  bad: "bg-flag-100 text-flag-700",
-  neutral: "bg-[#e4eae6] text-muted",
-  dark: "bg-atlas-900 text-white",
+  good: "bg-jade-500/15 text-jade-300",
+  warn: "bg-gold-400/15 text-gold-300",
+  bad: "bg-red-500/15 text-red-300",
+  neutral: "bg-white/8 text-muted",
+  dark: "bg-gold-400 text-navy-950",
 };
 
 export function Badge({ tone = "neutral", dot = true, className, children }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 rounded-[3px] px-2 py-0.5 text-xs font-semibold", TONES[tone], className)}>
+    <span className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold", TONES[tone], className)}>
       {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />}
       {children}
     </span>
@@ -169,11 +169,11 @@ export function Skeleton({ className }) {
 
 export function EmptyState({ icon = "ticket", title, children, action, className }) {
   return (
-    <div className={cx("rounded-sm border border-dashed border-atlas-800/25 bg-white/60 px-6 py-12 text-center", className)}>
-      <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-atlas-100 text-atlas-800">
+    <div className={cx("rounded-lg border border-dashed border-gold-400/30 bg-card/60 px-6 py-12 text-center", className)}>
+      <div className="mx-auto mb-4 grid size-12 place-items-center rounded-full bg-gold-400/12 text-gold-400">
         <Icon name={icon} size={24} />
       </div>
-      <h3 className="font-display text-2xl font-extrabold leading-none text-atlas-900">{title}</h3>
+      <h3 className="font-display text-2xl font-extrabold leading-none text-white">{title}</h3>
       {children && <p className="mx-auto mt-2 max-w-md text-muted">{children}</p>}
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
@@ -182,7 +182,7 @@ export function EmptyState({ icon = "ticket", title, children, action, className
 
 export function ErrorNote({ children, onRetry, className }) {
   return (
-    <div role="alert" className={cx("flex items-start gap-3 rounded-sm border border-flag-600/30 bg-flag-100 px-4 py-3 text-flag-700", className)}>
+    <div role="alert" className={cx("flex items-start gap-3 rounded-md border border-red-400/30 bg-red-500/10 px-4 py-3 text-red-200", className)}>
       <Icon name="alert" size={20} className="mt-0.5 shrink-0" />
       <div className="flex-1 text-sm font-medium">{children}</div>
       {onRetry && (
@@ -199,17 +199,17 @@ export function ErrorNote({ children, onRetry, className }) {
 /** Fill bar. `value` is the share taken (0..1): green, then yellow past 70%, red past 90%. */
 export function Meter({ value, className, label }) {
   const v = Math.min(1, Math.max(0, value || 0));
-  const color = v >= 0.9 ? "bg-flag-600" : v >= 0.7 ? "bg-flood-400" : "bg-atlas-600";
+  const color = v >= 0.9 ? "bg-red-400" : v >= 0.7 ? "bg-gold-400" : "bg-jade-400";
   return (
     <div
-      className={cx("h-1.5 w-full overflow-hidden rounded-full bg-atlas-100", className)}
+      className={cx("h-1.5 w-full overflow-hidden rounded-full bg-white/10", className)}
       role="meter"
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(v * 100)}
       aria-label={label || "Taux de remplissage"}
     >
-      <div className={cx("h-full rounded-full", color)} style={{ width: `${v * 100}%` }} />
+      <div className={cx("grow-x h-full rounded-full", color)} style={{ width: `${v * 100}%` }} />
     </div>
   );
 }
@@ -231,12 +231,12 @@ export function Tabs({ tabs, value, onChange, className, label = "Sections" }) {
             onClick={() => onChange(t.value)}
             className={cx(
               "-mb-px flex items-center gap-2 whitespace-nowrap border-b-[3px] px-0.5 pb-3 pt-1 font-semibold transition-colors",
-              active ? "border-flag-600 text-atlas-900" : "border-transparent text-muted hover:text-atlas-900"
+              active ? "border-gold-400 text-white" : "border-transparent text-muted hover:text-white"
             )}
           >
             {t.label}
             {t.count != null && (
-              <span className={cx("tnum rounded-[3px] px-1.5 text-xs", active ? "bg-atlas-900 text-white" : "bg-[#e4eae6] text-muted")}>
+              <span className={cx("tnum rounded-[3px] px-1.5 text-xs", active ? "bg-gold-400 text-navy-950" : "bg-white/10 text-muted")}>
                 {t.count}
               </span>
             )}
@@ -261,8 +261,8 @@ export function Segmented({ options, value, onChange, label }) {
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "h-10 rounded-sm border px-4 text-sm font-semibold transition-colors",
-              active ? "border-atlas-900 bg-atlas-900 text-white" : "border-line bg-white text-ink hover:border-atlas-700"
+              "h-10 rounded-full border px-4 text-sm font-semibold transition-colors",
+              active ? "border-gold-400 bg-gold-400 text-navy-950" : "border-line bg-card text-ink hover:border-gold-400/60"
             )}
           >
             {o.label}
@@ -295,7 +295,7 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-atlas-950/65" onClick={onClose} aria-hidden="true" />
+      <div className="absolute inset-0 bg-navy-950/80 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}
         tabIndex={-1}
@@ -303,18 +303,18 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
         aria-modal="true"
         aria-label={title}
         className={cx(
-          "pop-in relative flex max-h-[92vh] w-full flex-col rounded-t-md bg-white shadow-lift focus:outline-none sm:rounded-sm",
+          "pop-in relative flex max-h-[92vh] w-full flex-col rounded-t-xl border border-line bg-navy-700 shadow-lift focus:outline-none sm:rounded-xl",
           wide ? "sm:max-w-2xl" : "sm:max-w-lg"
         )}
       >
         <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
-          <h2 className="font-display text-3xl font-extrabold leading-none text-atlas-900">{title}</h2>
-          <button type="button" onClick={onClose} className="-mr-2 rounded-sm p-2 text-muted hover:bg-atlas-50 hover:text-ink" aria-label="Fermer">
+          <h2 className="font-display text-3xl font-extrabold leading-none text-white">{title}</h2>
+          <button type="button" onClick={onClose} className="-mr-2 rounded-sm p-2 text-muted hover:bg-white/10 hover:text-white" aria-label="Fermer">
             <Icon name="x" size={20} />
           </button>
         </div>
         <div className="overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-atlas-50 px-6 py-4">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-navy-800 px-6 py-4">{footer}</div>}
       </div>
     </div>
   );
@@ -324,9 +324,9 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
 
 export function PageHeader({ title, subtitle, actions, className }) {
   return (
-    <div className={cx("mb-6 flex flex-wrap items-end justify-between gap-4", className)}>
+    <div className={cx("fade-up mb-6 flex flex-wrap items-end justify-between gap-4", className)} style={{ "--i": 0 }}>
       <div>
-        <h1 className="font-display text-4xl font-extrabold leading-none text-atlas-900 sm:text-5xl">{title}</h1>
+        <h1 className="font-display text-4xl font-extrabold leading-none text-white sm:text-5xl">{title}</h1>
         {subtitle && <p className="mt-2 max-w-2xl text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-3">{actions}</div>}

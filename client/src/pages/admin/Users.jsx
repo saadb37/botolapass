@@ -65,7 +65,7 @@ export default function Users() {
                   <tr key={u._id}>
                     <td className={td}>
                       <div className="flex items-center gap-3">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-atlas-100 font-display text-lg font-extrabold text-atlas-900">{initials(u.name)}</span>
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gold-400/12 font-display text-lg font-extrabold text-white">{initials(u.name)}</span>
                         <div className="min-w-0"><p className="flex items-center gap-2 font-semibold">{u.name}{u.role === "ADMIN" && <Badge tone="dark" dot={false}>Admin</Badge>}</p><p className="truncate text-sm text-muted">{u.email}</p></div>
                       </div>
                     </td>

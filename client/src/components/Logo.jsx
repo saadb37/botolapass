@@ -1,27 +1,36 @@
 import { Link } from "react-router-dom";
+import { cx } from "../lib/cx";
 
-export function LogoMark({ size = 30 }) {
+/** The gold ball-and-ticket emblem from the brand artwork. */
+export function LogoMark({ size = 40, className }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#C8102E" />
-      <path d="M6 9.5h20v4.7a2.4 2.4 0 0 0 0 3.6v4.7H6v-4.7a2.4 2.4 0 0 0 0-3.6z" fill="#fff" />
-      <circle cx="16" cy="16" r="3.3" fill="none" stroke="#C8102E" strokeWidth="1.7" />
-      <path d="M16 9.5v13" stroke="#C8102E" strokeWidth="1.7" />
-    </svg>
+    <img
+      src="/brand/emblem.png"
+      alt=""
+      width={size * (720 / 595)}
+      height={size}
+      style={{ height: size, width: "auto" }}
+      className={cx("select-none", className)}
+      draggable="false"
+    />
   );
 }
 
-export default function Logo({ to = "/", tone = "light", size = 30, label = "BotolaPass" }) {
+/** "Botola" in white, "Pass" in gold, heavy italic like the logo. */
+export function Wordmark({ className }) {
   return (
-    <Link to={to} className="inline-flex items-center gap-2.5" aria-label={`${label}, accueil`}>
-      <LogoMark size={size} />
-      <span
-        className={`font-display text-[1.7rem] font-extrabold leading-none tracking-tight ${
-          tone === "light" ? "text-white" : "text-atlas-900"
-        }`}
-      >
-        Botola<span className={tone === "light" ? "text-flood-400" : "text-flag-600"}>Pass</span>
-      </span>
+    <span className={cx("font-extrabold italic leading-none tracking-tight", className)} style={{ fontFamily: "var(--font-sans)", fontWeight: 850 }}>
+      <span className="text-white">Botola</span>
+      <span className="gold-text pr-[0.08em]">Pass</span>
+    </span>
+  );
+}
+
+export default function Logo({ to = "/", size = 36, label = "BotolaPass", wordClass = "text-[1.65rem]", className }) {
+  return (
+    <Link to={to} className={cx("group inline-flex items-center gap-2.5", className)} aria-label={`${label}, accueil`}>
+      <LogoMark size={size} className="transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110" />
+      <Wordmark className={wordClass} />
     </Link>
   );
 }

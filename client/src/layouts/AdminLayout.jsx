@@ -24,8 +24,8 @@ function Nav({ onNavigate }) {
           onClick={onNavigate}
           className={({ isActive }) =>
             cx(
-              "flex items-center gap-3 rounded-sm border-l-4 px-3 py-2.5 font-semibold transition-colors",
-              isActive ? "border-flag-600 bg-white/12 text-white" : "border-transparent text-white/75 hover:bg-white/8 hover:text-white"
+              "flex items-center gap-3 rounded-md border-l-4 px-3 py-2.5 font-semibold transition-all duration-200 hover:translate-x-0.5",
+              isActive ? "border-gold-400 bg-gold-400/12 text-gold-200" : "border-transparent text-white/70 hover:bg-white/8 hover:text-white"
             )
           }
         >
@@ -40,20 +40,20 @@ function SidebarBody({ onNavigate }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   return (
-    <div className="on-dark flex h-full flex-col text-white">
+    <div className="flex h-full flex-col text-white">
       <div className="px-5 pb-6 pt-6">
-        <Logo to="/admin" />
-        <p className="mt-2 text-sm text-white/65">Espace administrateur</p>
+        <Logo to="/admin" wordClass="text-[1.45rem]" size={32} />
+        <p className="mt-2 text-sm text-gold-300/80">Espace administrateur</p>
       </div>
       <div className="flex-1 px-3"><Nav onNavigate={onNavigate} /></div>
-      <div className="space-y-1 border-t border-white/15 p-4">
+      <div className="space-y-1 border-t border-white/10 p-4">
         <p className="truncate font-semibold">{user?.name}</p>
-        <p className="truncate text-sm text-white/65">{user?.email}</p>
+        <p className="truncate text-sm text-white/60">{user?.email}</p>
         <div className="flex gap-2 pt-3">
-          <NavLink to="/" className="flex h-9 flex-1 items-center justify-center gap-2 rounded-sm border border-white/30 text-sm font-semibold hover:bg-white/10">
+          <NavLink to="/" className="flex h-9 flex-1 items-center justify-center gap-2 rounded-md border border-white/25 text-sm font-semibold transition-colors hover:border-gold-400/60 hover:bg-gold-400/10">
             <Icon name="home" size={16} /> Voir le site
           </NavLink>
-          <button type="button" onClick={() => { logout(); navigate("/"); }} className="flex h-9 items-center justify-center rounded-sm border border-white/30 px-3 hover:bg-white/10" aria-label="Se déconnecter">
+          <button type="button" onClick={() => { logout(); navigate("/"); }} className="flex h-9 items-center justify-center rounded-md border border-white/25 px-3 transition-colors hover:border-red-400/60 hover:bg-red-500/10" aria-label="Se déconnecter">
             <Icon name="logout" size={16} />
           </button>
         </div>
@@ -77,26 +77,26 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-mist lg:pl-64">
       <a href="#admin-main" className="skip-link">Aller au contenu</a>
-      <aside className="zellige fixed inset-y-0 left-0 z-30 hidden w-64 bg-atlas-900 lg:block"><SidebarBody /></aside>
+      <aside className="zellige fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-white/8 bg-navy-800 lg:block"><SidebarBody /></aside>
 
-      <header className="on-dark sticky top-0 z-30 flex h-14 items-center justify-between bg-atlas-900 px-4 text-white lg:hidden">
-        <Logo to="/admin" size={26} />
-        <button type="button" onClick={() => setOpen(true)} className="-mr-2 rounded-sm p-2 hover:bg-white/10" aria-label="Ouvrir le menu" aria-expanded={open}>
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between bg-navy-800/90 px-4 text-white backdrop-blur-lg lg:hidden">
+        <Logo to="/admin" size={28} wordClass="text-[1.3rem]" />
+        <button type="button" onClick={() => setOpen(true)} className="-mr-2 rounded-md p-2 hover:bg-white/10" aria-label="Ouvrir le menu" aria-expanded={open}>
           <Icon name="menu" size={24} />
         </button>
       </header>
 
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-atlas-950/60" onClick={() => setOpen(false)} aria-hidden="true" />
-          <aside className="zellige relative h-full w-72 max-w-[85vw] bg-atlas-900" role="dialog" aria-modal="true" aria-label="Menu d'administration">
-            <button type="button" onClick={() => setOpen(false)} className="on-dark absolute right-3 top-3 rounded-sm p-2 text-white hover:bg-white/10" aria-label="Fermer le menu"><Icon name="x" size={22} /></button>
+          <div className="absolute inset-0 bg-navy-950/75 backdrop-blur-sm" onClick={() => setOpen(false)} aria-hidden="true" />
+          <aside className="zellige ticket-in relative h-full w-72 max-w-[85vw] bg-navy-800" role="dialog" aria-modal="true" aria-label="Menu d'administration">
+            <button type="button" onClick={() => setOpen(false)} className="absolute right-3 top-3 rounded-md p-2 text-white hover:bg-white/10" aria-label="Fermer le menu"><Icon name="x" size={22} /></button>
             <SidebarBody onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}
 
-      <main id="admin-main" className="mx-auto max-w-[1400px] px-4 py-8 sm:px-8">
+      <main id="admin-main" key={pathname} className="page-in mx-auto max-w-[1400px] px-4 py-8 sm:px-8">
         <Outlet />
       </main>
     </div>

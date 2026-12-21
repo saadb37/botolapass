@@ -4,18 +4,19 @@ import BarChart from "../../components/admin/BarChart";
 import { EmptyState, ErrorNote, Meter, PageHeader, Segmented, Skeleton } from "../../components/ui";
 import OrdersTable from "../../components/admin/OrdersTable";
 import { fmtDayShort, fmtInt, fmtMAD } from "../../lib/format";
+import { CountUp, Reveal } from "../../components/motion";
 import { useFetch } from "../../lib/useFetch";
 
-const STATUS_COLORS = { CONFIRMED: "#1d7554", PENDING: "#ffc933", CANCELLED: "#9aa9a1", EXPIRED: "#cbd5cf", FAILED: "#c8102e" };
+const STATUS_COLORS = { CONFIRMED: "#3dbb85", PENDING: "#e4b952", CANCELLED: "#6f8296", EXPIRED: "#3d4f63", FAILED: "#f06a6a" };
 const STATUS_LABELS = { CONFIRMED: "Confirmées", PENDING: "En attente", CANCELLED: "Annulées", EXPIRED: "Expirées", FAILED: "Échec" };
 
-function Kpi({ label, value, note }) {
+function Kpi({ label, value, note, i = 0 }) {
   return (
-    <div className="px-5 py-5">
+    <Reveal delay={i} className="px-5 py-5">
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-1 whitespace-nowrap font-display text-5xl font-extrabold leading-none text-atlas-900 tnum">{value}</dd>
+      <dd className="mt-1 whitespace-nowrap font-display text-5xl font-extrabold leading-none text-white tnum">{value}</dd>
       {note && <p className="mt-1.5 text-sm text-muted">{note}</p>}
-    </div>
+    </Reveal>
   );
 }
 
@@ -45,25 +46,25 @@ export default function Dashboard() {
     <>
       <PageHeader title="Tableau de bord" subtitle="Ventes des 14 derniers jours et matchs à surveiller." />
 
-      <dl className="grid divide-y divide-line overflow-hidden rounded-sm border border-line bg-white sm:grid-cols-2 sm:divide-y-0 sm:[&>*]:border-b sm:[&>*]:border-line lg:grid-cols-5 lg:divide-x lg:[&>*]:border-b-0">
-        <Kpi label="Revenus" value={<>{fmtInt(s.revenueMAD)} <span className="text-2xl">MAD</span></>} note="Commandes confirmées" />
-        <Kpi label="Billets vendus" value={fmtInt(s.ticketsSold)} />
-        <Kpi label="Commandes" value={fmtInt(s.ordersTotal)} note={`${fmtInt(s.ordersByStatus.CONFIRMED)} confirmées`} />
-        <Kpi label="Matchs à venir" value={fmtInt(s.upcomingMatches)} note={`${fmtInt(s.usersCount)} utilisateurs inscrits`} />
-        <Kpi label="Remplissage" value={`${s.fillRate} %`} note="Sur les matchs à venir" />
+      <dl className="grid divide-y divide-line overflow-hidden rounded-xl border border-line bg-card sm:grid-cols-2 sm:divide-y-0 sm:[&>*]:border-b sm:[&>*]:border-line lg:grid-cols-5 lg:divide-x lg:[&>*]:border-b-0">
+        <Kpi i={0} label="Revenus" value={<><CountUp value={s.revenueMAD} className="gold-text" /> <span className="text-2xl text-muted">MAD</span></>} note="Commandes confirmées" />
+        <Kpi i={1} label="Billets vendus" value={<CountUp value={s.ticketsSold} />} />
+        <Kpi i={2} label="Commandes" value={<CountUp value={s.ordersTotal} />} note={`${fmtInt(s.ordersByStatus.CONFIRMED)} confirmées`} />
+        <Kpi i={3} label="Matchs à venir" value={<CountUp value={s.upcomingMatches} />} note={`${fmtInt(s.usersCount)} utilisateurs inscrits`} />
+        <Kpi i={4} label="Remplissage" value={<><CountUp value={s.fillRate} /> %</>} note="Sur les matchs à venir" />
       </dl>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <section className="rounded-sm border border-line bg-white p-5" aria-labelledby="sales-title">
+        <Reveal as="section" delay={1} className="rounded-xl border border-line bg-card p-5" aria-labelledby="sales-title">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="sales-title" className="font-display text-3xl font-extrabold leading-none text-atlas-900">Ventes par jour</h2>
+            <h2 id="sales-title" className="font-display text-3xl font-extrabold leading-none text-white">Ventes par jour</h2>
             <Segmented label="Indicateur" value={metric} onChange={setMetric} options={[{ value: "tickets", label: "Billets" }, { value: "revenue", label: "Revenus" }]} />
           </div>
           {noSales ? <EmptyState icon="trend" title="Aucune vente sur la période">Les ventes confirmées apparaîtront ici jour après jour.</EmptyState> : <BarChart data={s.salesByDay} metric={metric} />}
-        </section>
+        </Reveal>
 
-        <section className="rounded-sm border border-line bg-white p-5" aria-labelledby="top-title">
-          <h2 id="top-title" className="font-display text-3xl font-extrabold leading-none text-atlas-900">Matchs à remplir</h2>
+        <Reveal as="section" delay={2} className="rounded-xl border border-line bg-card p-5" aria-labelledby="top-title">
+          <h2 id="top-title" className="font-display text-3xl font-extrabold leading-none text-white">Matchs à remplir</h2>
           {s.topMatches.length === 0 ? (
             <p className="mt-4 text-muted">Aucun match à venir.</p>
           ) : (
@@ -81,23 +82,23 @@ export default function Dashboard() {
               ))}
             </ul>
           )}
-        </section>
+        </Reveal>
       </div>
 
-      <section className="mt-6 rounded-sm border border-line bg-white p-5" aria-labelledby="status-title">
-        <h2 id="status-title" className="font-display text-3xl font-extrabold leading-none text-atlas-900">Commandes par statut</h2>
-        <div className="mt-4 flex h-4 overflow-hidden rounded-sm" role="img" aria-label={Object.keys(STATUS_LABELS).map((k) => `${STATUS_LABELS[k]} : ${s.ordersByStatus[k]}`).join(", ")}>
-          {Object.keys(STATUS_LABELS).map((k) => s.ordersByStatus[k] > 0 && <div key={k} style={{ width: `${(s.ordersByStatus[k] / totalOrders) * 100}%`, background: STATUS_COLORS[k] }} />)}
+      <Reveal as="section" className="mt-6 rounded-xl border border-line bg-card p-5" aria-labelledby="status-title">
+        <h2 id="status-title" className="font-display text-3xl font-extrabold leading-none text-white">Commandes par statut</h2>
+        <div className="mt-4 flex h-4 overflow-hidden rounded-lg" role="img" aria-label={Object.keys(STATUS_LABELS).map((k) => `${STATUS_LABELS[k]} : ${s.ordersByStatus[k]}`).join(", ")}>
+          {Object.keys(STATUS_LABELS).map((k, i) => s.ordersByStatus[k] > 0 && <div key={k} className="grow-x" style={{ width: `${(s.ordersByStatus[k] / totalOrders) * 100}%`, background: STATUS_COLORS[k], "--dl": `${0.2 + i * 0.12}s` }} />)}
         </div>
         <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm">
           {Object.keys(STATUS_LABELS).map((k) => (
             <li key={k} className="flex items-center gap-2"><span className="size-3 rounded-[2px]" style={{ background: STATUS_COLORS[k] }} aria-hidden="true" />{STATUS_LABELS[k]} <span className="font-semibold tnum">{fmtInt(s.ordersByStatus[k])}</span></li>
           ))}
         </ul>
-      </section>
+      </Reveal>
 
       <section className="mt-8" aria-labelledby="recent-title">
-        <h2 id="recent-title" className="mb-3 font-display text-3xl font-extrabold leading-none text-atlas-900">Dernières commandes</h2>
+        <h2 id="recent-title" className="mb-3 font-display text-3xl font-extrabold leading-none text-white">Dernières commandes</h2>
         {s.recentOrders.length === 0 ? <EmptyState icon="receipt" title="Aucune commande">Les commandes passées par les supporters apparaîtront ici.</EmptyState> : <OrdersTable orders={s.recentOrders} />}
       </section>
     </>

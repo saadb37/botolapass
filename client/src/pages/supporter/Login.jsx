@@ -36,7 +36,7 @@ export default function Login() {
     <AuthShell
       title="Connexion"
       intro="Retrouve tes billets et réserve ta prochaine place."
-      footer={<>Pas encore de compte ? <Link to="/register" state={location.state} className="font-semibold text-atlas-800 underline underline-offset-2">Créer un compte</Link></>}
+      footer={<>Pas encore de compte ? <Link to="/register" state={location.state} className="font-semibold text-gold-300 underline underline-offset-2">Créer un compte</Link></>}
     >
       <form onSubmit={submit} className="space-y-4" noValidate={false}>
         <Field label="Email, téléphone ou CIN" autoComplete="username" required value={form.identifier} onChange={(e) => setForm({ ...form, identifier: e.target.value })} />

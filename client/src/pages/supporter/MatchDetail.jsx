@@ -25,18 +25,18 @@ function ZoneOption({ zone, selected, onSelect }) {
       disabled={sold}
       onClick={() => onSelect(zone)}
       className={cx(
-        "w-full rounded-sm border-2 px-4 py-3 text-left transition-colors",
-        selected ? "border-flag-600 bg-flag-100/50" : "border-line bg-white hover:border-atlas-700",
-        sold && "cursor-not-allowed bg-atlas-50 opacity-60 hover:border-line"
+        "w-full rounded-xl border-2 px-4 py-3 text-left transition-all duration-200",
+        selected ? "border-gold-400 bg-gold-400/10 shadow-glow" : "border-line bg-card hover:-translate-y-0.5 hover:border-gold-400/50",
+        sold && "cursor-not-allowed bg-white/[0.04] opacity-60 hover:border-line"
       )}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-display text-3xl font-extrabold leading-none text-atlas-900">{zone.name}</p>
-        <p className="font-display text-2xl font-extrabold text-atlas-900 tnum">{fmtMAD(zone.priceMAD)}</p>
+        <p className="font-display text-3xl font-extrabold leading-none text-white">{zone.name}</p>
+        <p className="font-display text-2xl font-extrabold text-white tnum">{fmtMAD(zone.priceMAD)}</p>
       </div>
       <div className="mt-2.5 flex items-center gap-3">
         <Meter value={1 - zone.remaining / zone.capacity} className="flex-1" label={`Remplissage ${zone.name}`} />
-        <p className={cx("shrink-0 text-sm tnum", low ? "font-semibold text-flood-700" : "text-muted")}>
+        <p className={cx("shrink-0 text-sm tnum", low ? "font-semibold text-gold-300" : "text-muted")}>
           {sold ? "Complet" : low ? `Dernières places, ${zone.remaining}` : `${zone.remaining.toLocaleString("fr-FR")} places`}
         </p>
       </div>
@@ -132,20 +132,20 @@ export default function MatchDetail() {
 
   return (
     <>
-      <section className="on-dark zellige bg-atlas-800 text-white">
+      <section className="zellige bg-navy-700 text-white">
         <div className="mx-auto max-w-7xl px-4 pb-10 pt-8 sm:px-6">
-          <Link to="/matches" className="inline-flex items-center gap-2 text-white/80 hover:text-white">
-            <Icon name="arrow-left" size={18} /> Tous les matchs
+          <Link to="/matches" className="inline-flex items-center gap-2 group text-white/80 hover:text-white">
+            <Icon name="arrow-left" size={18} className="transition-transform group-hover:-translate-x-1" /> Tous les matchs
           </Link>
           <div className="mt-6 flex flex-wrap items-center gap-x-10 gap-y-6">
             <div className="flex items-center gap-5 sm:gap-8">
-              <TeamCrest name={match.homeTeam} size={76} />
-              <h1 className="font-display text-5xl font-black uppercase leading-[0.9] sm:text-7xl">
+              <TeamCrest name={match.homeTeam} size={76} className="float" />
+              <h1 className="rise font-display text-5xl font-black uppercase leading-[0.9] sm:text-7xl"><span style={{ "--i": 0 }}>
                 {match.homeTeam}
-                <span className="block text-3xl text-flood-400 sm:text-4xl">contre</span>
+                <span className="block text-3xl text-gold-400 sm:text-4xl">contre</span>
                 {match.awayTeam}
-              </h1>
-              <TeamCrest name={match.awayTeam} size={76} />
+              </span></h1>
+              <TeamCrest name={match.awayTeam} size={76} className="float" style={{ animationDelay: "-3.5s" }} />
             </div>
             <dl className="grid gap-2 text-lg">
               <div className="flex items-center gap-3"><Icon name="calendar" size={20} /><dt className="sr-only">Date</dt><dd className="font-semibold">{fmtDayLong(match.kickoffAt)}, {fmtTime(match.kickoffAt)}</dd></div>
@@ -162,17 +162,17 @@ export default function MatchDetail() {
 
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 pb-32 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:pb-14">
         <section aria-labelledby="map-title">
-          <h2 id="map-title" className="font-display text-4xl font-extrabold leading-none text-atlas-900">Choisis ta tribune</h2>
+          <h2 id="map-title" className="font-display text-4xl font-extrabold leading-none text-white">Choisis ta tribune</h2>
           <p className="mb-5 mt-2 text-muted">Clique une tribune sur le plan, ou choisis-la dans la liste.</p>
-          <div className="rounded-sm border border-line bg-white p-4 sm:p-6">
+          <div className="rounded-lg border border-line bg-card p-4 sm:p-6">
             <StadiumMap zones={match.zones || []} selectedId={zone?._id} onSelect={pick} />
           </div>
         </section>
 
         <aside className="lg:sticky lg:top-24 lg:self-start" aria-labelledby="book-title">
-          <h2 id="book-title" className="font-display text-4xl font-extrabold leading-none text-atlas-900">Ta réservation</h2>
+          <h2 id="book-title" className="font-display text-4xl font-extrabold leading-none text-white">Ta réservation</h2>
           {!bookable ? (
-            <div className="mt-5 rounded-sm border border-line bg-white p-5">
+            <div className="mt-5 rounded-lg border border-line bg-card p-5">
               <p className="flex items-center gap-2 font-semibold text-ink"><Icon name="lock" size={18} /> La billetterie est fermée pour ce match.</p>
               <p className="mt-2 text-muted">Les commandes ne sont plus possibles. Consulte les prochains matchs pour réserver.</p>
               <Button to="/matches" variant="outline" className="mt-4">Voir les prochains matchs</Button>
@@ -191,16 +191,16 @@ export default function MatchDetail() {
                   <p className="text-sm text-muted">4 maximum par commande</p>
                 </div>
                 <div className="flex items-center" role="group" aria-labelledby="qty-label">
-                  <button type="button" className="grid size-11 place-items-center rounded-l-sm border border-line bg-white hover:bg-atlas-50 disabled:opacity-40" onClick={() => setQuantity(qty - 1)} disabled={qty <= 1} aria-label="Un billet de moins"><Icon name="minus" size={18} /></button>
-                  <output className="grid h-11 w-14 place-items-center border-y border-line bg-white font-display text-3xl font-extrabold tnum" aria-live="polite">{qty}</output>
-                  <button type="button" className="grid size-11 place-items-center rounded-r-sm border border-line bg-white hover:bg-atlas-50 disabled:opacity-40" onClick={() => setQuantity(qty + 1)} disabled={qty >= maxQty} aria-label="Un billet de plus"><Icon name="plus" size={18} /></button>
+                  <button type="button" className="grid size-11 place-items-center rounded-l-lg border border-line bg-card hover:bg-white/[0.04] disabled:opacity-40" onClick={() => setQuantity(qty - 1)} disabled={qty <= 1} aria-label="Un billet de moins"><Icon name="minus" size={18} /></button>
+                  <output className="grid h-11 w-14 place-items-center border-y border-line bg-card font-display text-3xl font-extrabold text-gold-300 tnum" aria-live="polite"><span key={qty} className="tick">{qty}</span></output>
+                  <button type="button" className="grid size-11 place-items-center rounded-r-lg border border-line bg-card hover:bg-white/[0.04] disabled:opacity-40" onClick={() => setQuantity(qty + 1)} disabled={qty >= maxQty} aria-label="Un billet de plus"><Icon name="plus" size={18} /></button>
                 </div>
               </div>
 
               <div className="hidden lg:block">
                 <div className="flex items-end justify-between border-t border-line pt-5">
                   <p className="text-muted">{zone ? `${qty} × ${fmtMAD(zone.priceMAD)}` : "Total"}</p>
-                  <p className="font-display text-5xl font-extrabold leading-none text-atlas-900 tnum">{fmtMAD(total)}</p>
+                  <p className="font-display text-5xl font-extrabold leading-none text-gold-300 tnum"><span key={total} className="tick">{fmtMAD(total)}</span></p>
                 </div>
                 {orderError && <ErrorNote className="mt-4">{orderError}</ErrorNote>}
                 <Button size="lg" className="mt-4 w-full" onClick={submit} loading={submitting}>{cta}</Button>
@@ -212,12 +212,12 @@ export default function MatchDetail() {
       </div>
 
       {bookable && (
-        <div className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white px-4 py-3 shadow-lift lg:hidden">
+        <div className="no-print fixed inset-x-0 bottom-0 z-20 border-t border-line bg-navy-800/95 px-4 py-3 shadow-lift backdrop-blur-lg lg:hidden">
           {orderError && <ErrorNote className="mb-3">{orderError}</ErrorNote>}
           <div className="flex items-center gap-4">
             <div>
               <p className="text-sm text-muted">{zone ? `${zone.name}, ${qty} billet${qty > 1 ? "s" : ""}` : "Aucune tribune"}</p>
-              <p className="font-display text-3xl font-extrabold leading-none text-atlas-900 tnum">{fmtMAD(total)}</p>
+              <p className="font-display text-3xl font-extrabold leading-none text-white tnum">{fmtMAD(total)}</p>
             </div>
             <Button className="flex-1" onClick={submit} loading={submitting}>{user ? "Réserver" : "Se connecter"}</Button>
           </div>

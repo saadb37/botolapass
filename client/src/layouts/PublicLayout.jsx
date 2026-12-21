@@ -14,7 +14,7 @@ export default function PublicLayout() {
         Aller au contenu
       </a>
       <SiteHeader />
-      <main id="main" className="flex-1">
+      <main id="main" key={pathname} className="page-in flex-1">
         <Outlet />
       </main>
       <SiteFooter />

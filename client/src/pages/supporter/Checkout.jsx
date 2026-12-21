@@ -5,6 +5,7 @@ import TeamCrest from "../../components/TeamCrest";
 import Icon from "../../components/Icon";
 import { TicketMini } from "../../components/TicketPass";
 import { Button, ErrorNote, Skeleton } from "../../components/ui";
+import { AnimatedCheck, Confetti, Reveal } from "../../components/motion";
 import { errMsg } from "../../lib/api";
 import { cx } from "../../lib/cx";
 import { fmtDayLong, fmtMAD, fmtTime } from "../../lib/format";
@@ -20,7 +21,7 @@ function Stepper({ step }) {
         const current = i === step;
         return (
           <li key={s} className="flex items-center gap-3" aria-current={current ? "step" : undefined}>
-            <span className={cx("grid size-8 place-items-center rounded-full font-display text-lg font-extrabold", done ? "bg-flood-400 text-atlas-950" : current ? "bg-white text-atlas-900" : "bg-white/15 text-white/70")}>
+            <span className={cx("grid size-8 place-items-center rounded-full font-display text-lg font-extrabold", done ? "bg-gold-400 text-navy-950" : current ? "bg-white text-navy-900 ring-4 ring-gold-400/40" : "bg-white/12 text-white/60")}>
               {done ? <Icon name="check" size={16} strokeWidth={3} /> : i + 1}
             </span>
             <span className={cx("hidden font-semibold sm:inline", current ? "text-white" : "text-white/70")}>{s}</span>
@@ -46,7 +47,7 @@ function CopyValue({ label, value }) {
     <div className="flex items-center justify-between gap-4 border-b border-line py-4 last:border-0">
       <div>
         <p className="text-sm text-muted">{label}</p>
-        <p className="font-display text-4xl font-extrabold leading-none tracking-wider text-atlas-900 tnum">{value || "-"}</p>
+        <p className="font-display text-4xl font-extrabold leading-none tracking-wider text-white tnum">{value || "-"}</p>
       </div>
       <Button variant="outline" size="sm" icon="copy" onClick={copy} aria-label={`Copier ${label}`}>Copier</Button>
     </div>
@@ -127,13 +128,13 @@ export default function Checkout() {
 
   return (
     <>
-      <section className="on-dark zellige bg-atlas-800 text-white">
+      <section className="zellige bg-navy-700 text-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6">
           <Stepper step={step} />
           {!success && !expired && hold && (
             <p className="flex items-center gap-2 font-semibold" role="timer">
               <Icon name="clock" size={18} /> Places gardées
-              <span className={cx("font-display text-3xl font-extrabold leading-none tnum", hold.total < 180000 ? "text-flood-400" : "text-white")}>{clockText(hold)}</span>
+              <span className={cx("font-display text-3xl font-extrabold leading-none tnum", hold.total < 180000 ? "text-red-300" : "text-gold-300")}>{clockText(hold)}</span>
             </p>
           )}
         </div>
@@ -142,22 +143,25 @@ export default function Checkout() {
 
       <div className="mx-auto grid max-w-5xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1.15fr_1fr]">
         {success ? (
-          <section className="md:col-span-2" aria-live="polite">
+          <section className="relative md:col-span-2" aria-live="polite">
             <div className="flex items-center gap-4">
-              <span className="pop-in grid size-14 place-items-center rounded-full bg-atlas-800 text-white"><Icon name="check" size={30} strokeWidth={2.5} /></span>
+              <span className="relative grid size-16 shrink-0 place-items-center">
+                <AnimatedCheck size={64} />
+                <Confetti />
+              </span>
               <div>
-                <h1 className="font-display text-5xl font-black uppercase leading-none text-atlas-900">Paiement confirmé</h1>
+                <h1 className="font-display text-5xl font-black uppercase leading-none text-white">Paiement confirmé</h1>
                 <p className="mt-1 text-muted">Ta commande est validée. {paid?.tickets?.length || order.quantity} billet{(paid?.tickets?.length || order.quantity) > 1 ? "s" : ""} nominatif{(paid?.tickets?.length || order.quantity) > 1 ? "s" : ""} ajouté{(paid?.tickets?.length || order.quantity) > 1 ? "s" : ""} à ton compte.</p>
               </div>
             </div>
-            <p className="mt-6 flex items-start gap-3 rounded-sm bg-flood-100 px-4 py-3 text-flood-700">
+            <p className="mt-6 flex items-start gap-3 rounded-lg bg-gold-400/12 px-4 py-3 text-gold-300">
               <Icon name="lock" size={20} className="mt-0.5 shrink-0" />
               Les QR codes s'activent 4 heures avant le coup d'envoi, le {fmtDayLong(m.kickoffAt)} à {fmtTime(m.kickoffAt)}.
             </p>
             {paid?.tickets?.length > 0 && (
               <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-                {paid.tickets.map((t) => (
-                  <li key={t._id}><TicketMini ticket={{ ...t, match: m, zone: order.zone }} /></li>
+                {paid.tickets.map((t, i) => (
+                  <Reveal as="li" delay={i} key={t._id}><TicketMini ticket={{ ...t, match: m, zone: order.zone }} /></Reveal>
                 ))}
               </ul>
             )}
@@ -169,7 +173,7 @@ export default function Checkout() {
         ) : (
           <>
             <section aria-labelledby="pay-title">
-              <h1 id="pay-title" className="font-display text-5xl font-extrabold leading-none text-atlas-900">Paiement CTM</h1>
+              <h1 id="pay-title" className="font-display text-5xl font-extrabold leading-none text-white">Paiement CTM</h1>
               {expired ? (
                 <div className="mt-6">
                   <ErrorNote>
@@ -180,11 +184,11 @@ export default function Checkout() {
               ) : (
                 <>
                   <p className="mb-5 mt-2 text-muted">Règle ta commande avec les références ci-dessous, puis confirme le paiement.</p>
-                  <div className="rounded-sm border border-line bg-white px-5">
+                  <div className="rounded-lg border border-line bg-card px-5">
                     <CopyValue label="Référence de paiement" value={payment?.reference} />
                     <CopyValue label="Code agence" value={payment?.agencyCode} />
                   </div>
-                  <p className="mt-4 flex items-start gap-2 rounded-sm bg-atlas-100 px-4 py-3 text-sm text-atlas-900">
+                  <p className="mt-4 flex items-start gap-2 rounded-lg bg-gold-400/12 px-4 py-3 text-sm text-white">
                     <Icon name="info" size={18} className="mt-0.5 shrink-0" />
                     Paiement simulé dans cette version : le bouton ci-dessous valide la commande comme si le règlement CTM était reçu.
                   </p>
@@ -198,10 +202,10 @@ export default function Checkout() {
             </section>
 
             <aside aria-labelledby="sum-title">
-              <div className="overflow-hidden rounded-sm bg-white shadow-lift">
+              <div className="ticket-in overflow-hidden rounded-xl border border-line bg-card shadow-lift">
                 <div className="scarf" aria-hidden="true" />
                 <div className="p-6">
-                  <h2 id="sum-title" className="font-display text-3xl font-extrabold leading-none text-atlas-900">Ta commande</h2>
+                  <h2 id="sum-title" className="font-display text-3xl font-extrabold leading-none text-white">Ta commande</h2>
                   <div className="mt-5 flex items-center gap-3">
                     <TeamCrest name={m.homeTeam} size={36} />
                     <p className="font-bold">{m.homeTeam} <span className="font-normal text-muted">contre</span> {m.awayTeam}</p>
@@ -220,11 +224,11 @@ export default function Checkout() {
                   </dl>
                   <div className="mt-4 flex items-end justify-between border-t border-line pt-4">
                     <p className="font-semibold">Total</p>
-                    <p className="font-display text-5xl font-extrabold leading-none text-atlas-900 tnum">{fmtMAD(order.totalMAD)}</p>
+                    <p className="font-display text-5xl font-extrabold leading-none text-white tnum">{fmtMAD(order.totalMAD)}</p>
                   </div>
                 </div>
               </div>
-              <p className="mt-4 text-sm text-muted">Un souci avec ta commande ? <Link to="/account" className="font-semibold text-atlas-800 underline underline-offset-2">Consulte l'historique de ton compte</Link>.</p>
+              <p className="mt-4 text-sm text-muted">Un souci avec ta commande ? <Link to="/account" className="font-semibold text-gold-300 underline underline-offset-2">Consulte l'historique de ton compte</Link>.</p>
             </aside>
           </>
         )}

@@ -116,9 +116,9 @@ export default function Stadiums() {
       <div className="space-y-10">
         {data?.map((s) => (
           <section key={s._id} aria-labelledby={`st-${s._id}`}>
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-atlas-900 pb-3">
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-gold-400/60 pb-3">
               <div>
-                <h2 id={`st-${s._id}`} className="font-display text-4xl font-extrabold leading-none text-atlas-900">{s.name}</h2>
+                <h2 id={`st-${s._id}`} className="font-display text-4xl font-extrabold leading-none text-white">{s.name}</h2>
                 <p className="mt-1 text-muted">{s.city}{s.address ? `, ${s.address}` : ""}. {fmtInt(s.capacity)} places, {s.matchesCount} match{s.matchesCount > 1 ? "s" : ""}.</p>
               </div>
               <div className="flex flex-wrap gap-2">

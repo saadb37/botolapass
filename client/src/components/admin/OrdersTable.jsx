@@ -18,7 +18,7 @@ export default function OrdersTable({ orders }) {
         </thead>
         <tbody>
           {orders.map((o) => (
-            <tr key={o._id}>
+            <tr key={o._id} className="group">
               <td className={`${td} whitespace-nowrap`}>{fmtDateTime(o.createdAt)}</td>
               <td className={td}><p className="font-semibold">{o.user?.name || "Compte supprimé"}</p><p className="text-sm text-muted">{o.user?.email}</p></td>
               <td className={td}>{o.match?.homeTeam} contre {o.match?.awayTeam}<p className="text-sm text-muted">{o.zone?.name}, {o.quantity} billet{o.quantity > 1 ? "s" : ""}</p></td>

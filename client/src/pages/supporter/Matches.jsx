@@ -29,10 +29,10 @@ export default function Matches() {
 
   return (
     <>
-      <section className="on-dark zellige bg-atlas-800 text-white">
+      <section className="zellige bg-navy-700 text-white">
         <div className="mx-auto max-w-7xl px-4 pb-10 pt-12 sm:px-6">
-          <h1 className="font-display text-6xl font-black uppercase leading-[0.9] sm:text-7xl">Tous les matchs</h1>
-          <p className="mt-3 text-lg text-white/85">
+          <h1 className="font-display text-6xl font-black uppercase leading-[0.9] sm:text-7xl"><span className="gold-text">Tous les matchs</span></h1>
+          <p className="mt-3 text-lg text-white/70">
             {loading ? "Chargement des affiches..." : `${matches.length} ${matches.length > 1 ? "matchs à venir" : "match à venir"}, classés par date de coup d'envoi.`}
           </p>
         </div>

@@ -23,15 +23,15 @@ export default function BarChart({ data, metric }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`Ventes des ${data.length} derniers jours. Meilleur jour : ${dayLabel(data[best].date)}, ${fmt(values[best])}.`}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#d5dfda" strokeDasharray={t ? "3 4" : undefined} />
-            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#566860">{metric === "revenue" && t >= 1000 ? `${t / 1000}k` : fmtInt(t)}</text>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#ffffff1a" strokeDasharray={t ? "3 4" : undefined} />
+            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#8fa3b8">{metric === "revenue" && t >= 1000 ? `${t / 1000}k` : fmtInt(t)}</text>
           </g>
         ))}
         {data.map((d, i) => (
           <g key={d.date} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(i)} onBlur={() => setActive(null)} tabIndex={0} aria-label={`${dayLabel(d.date)} : ${fmt(values[i])}`}>
             <rect x={L + i * bw} y={T} width={bw} height={H - T - B} fill="transparent" />
-            <rect x={L + i * bw + bw * 0.16} y={y(values[i])} width={bw * 0.68} height={Math.max(values[i] ? 2 : 0, H - B - y(values[i]))} rx="2" fill={i === best ? "#c8102e" : shown === i ? "#145c43" : "#1d7554"} />
-            {(i % 2 === 0 || data.length < 10) && <text x={L + i * bw + bw / 2} y={H - 10} textAnchor="middle" fontSize="11" fill="#566860">{dayLabel(d.date)}</text>}
+            <rect className="grow-y" style={{ "--dl": `${i * 45}ms` }} x={L + i * bw + bw * 0.16} y={y(values[i])} width={bw * 0.68} height={Math.max(values[i] ? 2 : 0, H - B - y(values[i]))} rx="3" fill={i === best ? "#f0d189" : shown === i ? "#e4b952" : "#b8862b"} />
+            {(i % 2 === 0 || data.length < 10) && <text x={L + i * bw + bw / 2} y={H - 10} textAnchor="middle" fontSize="11" fill="#8fa3b8">{dayLabel(d.date)}</text>}
           </g>
         ))}
       </svg>

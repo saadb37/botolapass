@@ -9,8 +9,8 @@ import { cx } from "../lib/cx";
 
 const navCls = ({ isActive }) =>
   cx(
-    "relative px-1 py-2 font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-[3px] after:bg-flood-400 after:transition-transform",
-    isActive ? "text-white after:scale-x-100" : "text-white/75 after:scale-x-0 hover:text-white"
+    "relative px-1 py-2 font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-[3px] after:origin-left after:rounded-full after:bg-gold-400 after:transition-transform after:duration-300",
+    isActive ? "text-white after:scale-x-100" : "text-white/70 after:scale-x-0 hover:text-white hover:after:scale-x-100"
   );
 
 function AccountMenu({ user, onLogout }) {
@@ -29,7 +29,7 @@ function AccountMenu({ user, onLogout }) {
     };
   }, [open]);
 
-  const item = "flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] text-ink hover:bg-atlas-50";
+  const item = "flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] text-ink transition-colors hover:bg-gold-400/10 hover:text-gold-200";
 
   return (
     <div className="relative" ref={ref}>
@@ -38,16 +38,16 @@ function AccountMenu({ user, onLogout }) {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="on-dark flex h-11 items-center gap-2.5 rounded-sm pl-1 pr-2 text-white hover:bg-white/10"
+        className="flex h-11 items-center gap-2.5 rounded-full pl-1 pr-3 text-white transition-colors hover:bg-white/10"
       >
-        <span className="grid size-9 place-items-center rounded-full bg-flood-400 font-display text-lg font-extrabold text-atlas-950">
+        <span className="foil grid size-9 place-items-center rounded-full font-display text-lg font-extrabold text-navy-950">
           {initials(user.name)}
         </span>
         <span className="hidden max-w-32 truncate font-semibold sm:block">{user.name.split(" ")[0]}</span>
         <Icon name="chevron-down" size={16} className={cx("transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 z-40 mt-2 w-60 overflow-hidden rounded-sm border border-line bg-white shadow-lift">
+        <div role="menu" className="pop-in absolute right-0 z-40 mt-2 w-60 origin-top-right overflow-hidden rounded-xl border border-line bg-navy-700 shadow-lift">
           <div className="border-b border-line px-4 py-3">
             <p className="truncate font-semibold text-ink">{user.name}</p>
             <p className="truncate text-sm text-muted">{user.email}</p>
@@ -63,7 +63,7 @@ function AccountMenu({ user, onLogout }) {
               <Icon name="dashboard" size={18} /> Espace administrateur
             </Link>
           )}
-          <button role="menuitem" type="button" className={cx(item, "border-t border-line text-flag-700")} onClick={onLogout}>
+          <button role="menuitem" type="button" className={cx(item, "border-t border-line text-red-300")} onClick={onLogout}>
             <Icon name="logout" size={18} /> Se déconnecter
           </button>
         </div>
@@ -77,6 +77,14 @@ export default function SiteHeader() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 12);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
@@ -86,7 +94,12 @@ export default function SiteHeader() {
   };
 
   return (
-    <header className="on-dark no-print sticky top-0 z-30 bg-atlas-900 text-white">
+    <header
+      className={cx(
+        "no-print sticky top-0 z-30 text-white transition-[background-color,box-shadow,backdrop-filter] duration-300",
+        scrolled || mobileOpen ? "bg-navy-800/85 shadow-[0_14px_34px_-20px_rgb(0_0_0/0.9)] backdrop-blur-xl" : "bg-navy-800"
+      )}
+    >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
         <div className="flex items-center gap-10">
           <Logo />
@@ -119,7 +132,7 @@ export default function SiteHeader() {
 
         <button
           type="button"
-          className="on-dark -mr-2 rounded-sm p-2 hover:bg-white/10 md:hidden"
+          className="-mr-2 rounded-md p-2 hover:bg-white/10 md:hidden"
           onClick={() => setMobileOpen((o) => !o)}
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav"
@@ -131,7 +144,7 @@ export default function SiteHeader() {
       <div className="scarf" aria-hidden="true" />
 
       {mobileOpen && (
-        <nav id="mobile-nav" aria-label="Menu mobile" className="border-t border-white/10 bg-atlas-900 px-4 pb-5 pt-3 md:hidden">
+        <nav id="mobile-nav" aria-label="Menu mobile" className="page-in border-t border-white/10 px-4 pb-5 pt-3 md:hidden">
           <div className="flex flex-col">
             <NavLink to="/matches" className="py-3 text-lg font-semibold text-white">
               Matchs

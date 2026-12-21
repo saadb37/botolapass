@@ -33,16 +33,17 @@ export function ToastProvider({ children }) {
         {items.map((t) => (
           <div
             key={t.id}
-            className={`pop-in pointer-events-auto flex max-w-md items-start gap-3 rounded-sm px-4 py-3 text-sm font-medium shadow-lift ${
-              t.tone === "success" ? "bg-atlas-900 text-white" : "bg-flag-600 text-white"
+            className={`toast-in pointer-events-auto relative flex max-w-md items-start gap-3 overflow-hidden rounded-lg border px-4 py-3 text-sm font-medium shadow-lift ${
+              t.tone === "success" ? "border-gold-400/50 bg-navy-700 text-white" : "border-red-400/50 bg-[#3a1620] text-red-100"
             }`}
           >
-            <Icon name={t.tone === "success" ? "check" : "alert"} size={18} className="mt-0.5 shrink-0" />
+            <Icon name={t.tone === "success" ? "check" : "alert"} size={18} className={`mt-0.5 shrink-0 ${t.tone === "success" ? "text-gold-400" : "text-red-300"}`} />
             <span>{t.message}</span>
+            <span className={`absolute inset-x-0 bottom-0 h-0.5 origin-left ${t.tone === "success" ? "bg-gold-400" : "bg-red-400"}`} style={{ animation: "toast-bar 4.5s linear forwards" }} />
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              className="on-dark -m-1 ml-2 rounded-sm p-1 opacity-80 hover:opacity-100"
+              className="-m-1 ml-2 rounded-sm p-1 opacity-80 hover:opacity-100"
               aria-label="Fermer la notification"
             >
               <Icon name="x" size={16} />

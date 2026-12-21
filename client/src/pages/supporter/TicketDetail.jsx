@@ -72,7 +72,7 @@ export default function TicketDetail() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link to="/my-tickets" className="inline-flex items-center gap-2 font-semibold text-atlas-800 hover:underline">
+        <Link to="/my-tickets" className="inline-flex items-center gap-2 font-semibold text-gold-300 hover:underline">
           <Icon name="arrow-left" size={18} /> Mes billets
         </Link>
         <Button variant="outline" size="sm" icon="printer" onClick={() => window.print()}>Imprimer</Button>

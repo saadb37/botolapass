@@ -9,7 +9,7 @@ export default function ConfirmModal({ open, title, children, confirmLabel, dang
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={busy}>Annuler</Button>
-          <Button variant={danger ? "primary" : "dark"} onClick={onConfirm} loading={busy}>{confirmLabel}</Button>
+          <Button variant={danger ? "danger" : "primary"} onClick={onConfirm} loading={busy}>{confirmLabel}</Button>
         </>
       }
     >
