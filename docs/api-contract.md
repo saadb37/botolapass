@@ -42,13 +42,12 @@ Order item (`AdminOrder`): `{ _id, status, quantity, unitPriceMAD, totalMAD, cre
 - `PUT /admin/matches/:id` `{ competition?, awayTeam?, kickoffAt?, status? }` → match. Home team, stadium and club cannot be changed. `404` if not found.
 - `DELETE /admin/matches/:id` → `{ archived:true }` (match set to `CLOSED`, if any order references it) or `{ deleted:true }`.
 - `GET /admin/clubs` → `[{ _id, name, short, isActive, email, stadium:{name,city,address}, capacity, matchesCount, sold, revenueMAD }]`
-- `POST /admin/clubs` `{ name, short?, email, password, stadium:{name,city,address?} }` → `201` club. Creates the club, its single stadium with starter zones Nord/Sud/Centrale, and its `CLUB` login. `409` duplicate name or email.
+- `POST /admin/clubs` `{ name, short?, logo (required), email, password, stadium:{name,city,address?} }` → `201` club. Creates the club, its single stadium with starter zones Nord/Sud/Centrale, and its `CLUB` login. `409` duplicate name or email.
 - `PUT /admin/clubs/:id` `{ name?, short?, email? }` (renaming also renames `homeTeam` on its matches). `PATCH /admin/clubs/:id/status` `{ isActive }` (also disables the login). `POST /admin/clubs/:id/reset-password` `{ password }`.
-- `GET /admin/stats` also returns `byClub:[{_id,name,short,sold,revenueMAD}]`.
+- `GET /admin/stats` also returns `byClub:[{_id,name,short,logo,isActive,matchesCount,upcomingMatches,ordersCount,confirmedOrders,sold,revenueMAD,fillRate,trend:[14 daily ticket counts]}]` sorted by revenue, and no `usersCount`.
 - The super-admin cannot create matches (`POST /admin/matches` does not exist); it can read, edit status or remove them.
 - `GET /admin/orders?status=&search=&page=1&limit=20` → `{ success, data:[AdminOrder], page, limit, total }`, newest first. `search` = user name/email/phone or payment reference (limit max 100).
-- `GET /admin/users?search=` → `[{ _id, name, email, phone, cin, role, isActive, createdAt, ordersCount, ticketsCount }]` (no password).
-- `PATCH /admin/users/:id/status` `{ isActive:boolean }` → updated user (no password). `400` if targeting yourself or non-boolean; `404` if not found.
+- There is no `/admin/users`: the super-admin cannot list or manage supporters. Admin order items have `user: null`.
 
 ## Club (`/club`, auth + role `CLUB`; `401`/`403` otherwise)
 Everything is scoped to the club of the logged-in account (`user.club`); another club's ids answer `404`.

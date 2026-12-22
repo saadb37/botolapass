@@ -23,7 +23,7 @@ function toDataUrl(file) {
 }
 
 /** Pick, preview and clear a club logo. `value` is a data/https URL or "". */
-export default function LogoField({ name, value, onChange, disabled }) {
+export default function LogoField({ name, value, onChange, disabled, required, error: fieldError }) {
   const input = useRef(null);
   const [error, setError] = useState("");
 
@@ -41,8 +41,8 @@ export default function LogoField({ name, value, onChange, disabled }) {
 
   return (
     <div>
-      <p className="mb-1.5 text-sm font-semibold text-ink">Logo officiel</p>
-      <div className="flex items-center gap-4 rounded-lg border border-line bg-field p-3">
+      <p className="mb-1.5 text-sm font-semibold text-ink">Logo officiel{required && <span className="text-gold-400"> (obligatoire)</span>}</p>
+      <div className={`flex items-center gap-4 rounded-lg border bg-field p-3 ${fieldError ? "border-red-400" : "border-line"}`}>
         <div className="grid size-16 shrink-0 place-items-center rounded-lg bg-white/5">
           <TeamCrest name={name || "-"} size={48} logo={value || undefined} />
         </div>
@@ -52,7 +52,7 @@ export default function LogoField({ name, value, onChange, disabled }) {
         </div>
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={pick} tabIndex={-1} aria-label="Fichier du logo" />
       </div>
-      <p className={`mt-1.5 text-sm ${error ? "text-red-300" : "text-muted"}`}>{error || "PNG avec fond transparent de préférence. Sans logo, un blason aux couleurs du club s'affiche."}</p>
+      <p className={`mt-1.5 text-sm ${error || fieldError ? "text-red-300" : "text-muted"}`}>{error || fieldError || "PNG avec fond transparent de préférence. Sans logo, un blason aux couleurs du club s'affiche."}</p>
     </div>
   );
 }

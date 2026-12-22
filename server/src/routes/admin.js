@@ -22,7 +22,4 @@ router.delete("/matches/:id", ctrl.deleteMatch);
 
 router.get("/orders", ctrl.listOrders);
 
-router.get("/users", ctrl.listUsers);
-router.patch("/users/:id/status", ctrl.setUserStatus);
-
 module.exports = router;

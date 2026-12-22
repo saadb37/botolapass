@@ -80,6 +80,7 @@ exports.create = async (req, res, next) => {
     const email = str(b.email).toLowerCase();
     const st = b.stadium || {};
     if (!name || !email || !str(st.name) || !str(st.city)) throw httpError(400, "name, email, stadium.name and stadium.city are required");
+    if (!b.logo) throw httpError(400, "logo is required");
     if (typeof b.password !== "string" || b.password.length < 6) throw httpError(400, "Password must be at least 6 characters");
     if (await Club.exists({ name: new RegExp(`^${stats.escapeRegex(name)}$`, "i") })) throw httpError(409, "name already exists");
     if (await User.exists({ email })) throw httpError(409, "email already exists");
@@ -91,7 +92,7 @@ exports.create = async (req, res, next) => {
       { stadium: made.stadium._id, name: "Sud", priceMAD: 30, capacity: 1000, gate: "S1" },
       { stadium: made.stadium._id, name: "Centrale", priceMAD: 100, capacity: 500, gate: "C1" },
     ]);
-    made.club = await Club.create({ name, short: str(b.short) || shortOf(name), stadium: made.stadium._id, logo: b.logo ? cleanLogo(b.logo) : undefined });
+    made.club = await Club.create({ name, short: str(b.short) || shortOf(name), stadium: made.stadium._id, logo: cleanLogo(b.logo) });
     made.user = await User.create({
       name: `Compte ${name}`,
       email,

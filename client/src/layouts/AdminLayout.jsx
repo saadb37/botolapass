@@ -12,7 +12,6 @@ const NAVS = {
     ["/admin/clubs", "Clubs", "shield"],
     ["/admin/matches", "Matchs", "calendar"],
     ["/admin/orders", "Commandes", "receipt"],
-    ["/admin/users", "Supporters", "users"],
   ],
   club: [
     ["/club", "Tableau de bord", "dashboard", true],

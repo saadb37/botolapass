@@ -9,6 +9,49 @@ import { useFetch } from "../../lib/useFetch";
 import { useSpace } from "../../lib/space";
 import { useAuth } from "../../context/AuthContext";
 
+function Trend({ values }) {
+  const max = Math.max(1, ...values);
+  return (
+    <svg viewBox={`0 0 ${values.length * 8} 32`} className="h-8 w-full" preserveAspectRatio="none" role="img" aria-label="Billets vendus sur 14 jours">
+      {values.map((v, i) => (
+        <rect key={i} className="grow-y" style={{ "--dl": `${i * 30}ms` }} x={i * 8 + 1} y={32 - Math.max(v ? 3 : 1, (v / max) * 32)} width="6" height={Math.max(v ? 3 : 1, (v / max) * 32)} rx="1.5" fill={v ? "#e4b952" : "#ffffff22"} />
+      ))}
+    </svg>
+  );
+}
+
+function Stat({ label, value, note }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted">{label}</dt>
+      <dd className="font-display text-2xl font-extrabold leading-tight text-white tnum">{value}{note && <span className="ml-1 text-sm font-semibold text-muted">{note}</span>}</dd>
+    </div>
+  );
+}
+
+function ClubCard({ club: c, delay }) {
+  return (
+    <Reveal as="li" delay={delay} className="rounded-xl border border-line bg-card p-5 transition-colors hover:border-gold-400/40">
+      <div className="flex items-center gap-3">
+        <TeamCrest name={c.name} size={40} logo={c.logo || undefined} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-lg font-bold text-white">{c.name}</h3>
+          <p className="text-sm text-muted">{c.matchesCount} match{c.matchesCount > 1 ? "s" : ""}, {c.upcomingMatches} à venir{!c.isActive && ", compte désactivé"}</p>
+        </div>
+      </div>
+      <p className="mt-4 whitespace-nowrap font-display text-4xl font-extrabold leading-none text-gold-300 tnum">{fmtMAD(c.revenueMAD)}</p>
+      <dl className="mt-4 grid grid-cols-3 gap-3">
+        <Stat label="Billets" value={fmtInt(c.sold)} />
+        <Stat label="Commandes" value={fmtInt(c.confirmedOrders)} note={c.ordersCount > c.confirmedOrders ? `/ ${fmtInt(c.ordersCount)}` : null} />
+        <Stat label="Remplissage" value={`${c.fillRate} %`} />
+      </dl>
+      <Meter value={c.fillRate / 100} className="mt-3" label={`Remplissage ${c.name}`} />
+      <p className="mb-1 mt-4 text-sm text-muted">Billets vendus sur 14 jours</p>
+      <Trend values={c.trend} />
+    </Reveal>
+  );
+}
+
 const STATUS_COLORS = { CONFIRMED: "#3dbb85", PENDING: "#e4b952", CANCELLED: "#6f8296", EXPIRED: "#3d4f63", FAILED: "#f06a6a" };
 const STATUS_LABELS = { CONFIRMED: "Confirmées", PENDING: "En attente", CANCELLED: "Annulées", EXPIRED: "Expirées", FAILED: "Échec" };
 
@@ -54,11 +97,27 @@ export default function Dashboard() {
         <Kpi i={0} label="Revenus" value={<><CountUp value={s.revenueMAD} className="gold-text" /> <span className="text-2xl text-muted">MAD</span></>} note="Commandes confirmées" />
         <Kpi i={1} label="Billets vendus" value={<CountUp value={s.ticketsSold} />} />
         <Kpi i={2} label="Commandes" value={<CountUp value={s.ordersTotal} />} note={`${fmtInt(s.ordersByStatus.CONFIRMED)} confirmées`} />
-        <Kpi i={3} label={isClub ? "Matchs à venir" : "Matchs à venir"} value={<CountUp value={s.upcomingMatches} />} note={isClub ? `${fmtInt(s.usersCount)} clients` : `${fmtInt(s.usersCount)} supporters inscrits`} />
+        <Kpi i={3} label="Matchs à venir" value={<CountUp value={s.upcomingMatches} />} note={isClub ? `${fmtInt(s.usersCount)} clients` : `${fmtInt(s.byClub?.length || 0)} clubs`} />
         <Kpi i={4} label="Remplissage" value={<><CountUp value={s.fillRate} /> %</>} note="Sur les matchs à venir" />
       </dl>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
+      {s.byClub && (
+        <section className="mt-8" aria-labelledby="club-title">
+          <Reveal>
+            <h2 id="club-title" className="font-display text-4xl font-extrabold leading-none text-white">Statistiques par club</h2>
+            <p className="mt-1 text-muted">Les ventes de chaque club, du plus gros chiffre d'affaires au plus petit.</p>
+          </Reveal>
+          {s.byClub.length === 0 ? (
+            <EmptyState icon="shield" title="Aucun club">Crée le premier club dans « Clubs » : ses ventes apparaîtront ici.</EmptyState>
+          ) : (
+            <ul className="mt-5 grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+              {s.byClub.map((c, i) => <ClubCard key={c._id} club={c} delay={i % 3 + 1} />)}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <div className="mt-8 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Reveal as="section" delay={1} className="rounded-xl border border-line bg-card p-5" aria-labelledby="sales-title">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 id="sales-title" className="font-display text-3xl font-extrabold leading-none text-white">Ventes par jour</h2>
@@ -89,32 +148,6 @@ export default function Dashboard() {
         </Reveal>
       </div>
 
-      {s.byClub && (
-        <Reveal as="section" className="mt-6 rounded-xl border border-line bg-card p-5" aria-labelledby="club-title">
-          <h2 id="club-title" className="font-display text-3xl font-extrabold leading-none text-white">Ventes par club</h2>
-          {s.byClub.length === 0 ? (
-            <p className="mt-4 text-muted">Aucun club pour l'instant.</p>
-          ) : (
-            <ul className="mt-4 grid gap-x-10 gap-y-4 md:grid-cols-2">
-              {s.byClub.map((c) => {
-                const top = Math.max(1, s.byClub[0].revenueMAD);
-                return (
-                  <li key={c._id}>
-                    <div className="flex items-center gap-2">
-                      <TeamCrest name={c.name} size={22} />
-                      <p className="min-w-0 flex-1 truncate font-semibold">{c.name}</p>
-                      <p className="font-display text-xl font-extrabold text-gold-300 tnum">{fmtMAD(c.revenueMAD)}</p>
-                    </div>
-                    <Meter value={c.revenueMAD / top} className="mt-2" label={`Revenus ${c.name}`} />
-                    <p className="mt-1 text-sm text-muted">{fmtInt(c.sold)} billets vendus</p>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Reveal>
-      )}
-
       <Reveal as="section" className="mt-6 rounded-xl border border-line bg-card p-5" aria-labelledby="status-title">
         <h2 id="status-title" className="font-display text-3xl font-extrabold leading-none text-white">Commandes par statut</h2>
         <div className="mt-4 flex h-4 overflow-hidden rounded-lg" role="img" aria-label={Object.keys(STATUS_LABELS).map((k) => `${STATUS_LABELS[k]} : ${s.ordersByStatus[k]}`).join(", ")}>
@@ -129,7 +162,7 @@ export default function Dashboard() {
 
       <section className="mt-8" aria-labelledby="recent-title">
         <h2 id="recent-title" className="mb-3 font-display text-3xl font-extrabold leading-none text-white">Dernières commandes</h2>
-        {s.recentOrders.length === 0 ? <EmptyState icon="receipt" title="Aucune commande">Les commandes passées par les supporters apparaîtront ici.</EmptyState> : <OrdersTable orders={s.recentOrders} />}
+        {s.recentOrders.length === 0 ? <EmptyState icon="receipt" title="Aucune commande">Les commandes apparaîtront ici dès la première vente.</EmptyState> : <OrdersTable orders={s.recentOrders} showClient={isClub} />}
       </section>
     </>
   );

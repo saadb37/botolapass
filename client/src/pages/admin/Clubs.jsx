@@ -27,6 +27,7 @@ function ClubForm({ editing, onClose, onSaved }) {
   const save = async () => {
     const v = {};
     if (!form.name.trim()) v.name = "Indique le nom du club.";
+    if (!editing && !form.logo) v.logo = "Ajoute le logo officiel du club.";
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) v.email = "Indique un email valide.";
     if (!editing) {
       if (form.password.length < 6) v.password = "6 caractères minimum.";
@@ -69,7 +70,7 @@ function ClubForm({ editing, onClose, onSaved }) {
       footer={<><Button variant="outline" onClick={onClose} disabled={busy}>Annuler</Button><Button onClick={save} loading={busy}>{editing ? "Enregistrer" : "Créer le compte"}</Button></>}
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2"><LogoField name={form.name} value={form.logo} onChange={(logo) => setForm({ ...form, logo })} disabled={busy} /></div>
+        <div className="sm:col-span-2"><LogoField name={form.name} value={form.logo} onChange={(logo) => setForm({ ...form, logo })} disabled={busy} required={!editing} error={errors.logo} /></div>
         <Field label="Nom du club" value={form.name} onChange={set("name")} error={errors.name} />
         <Field label="Sigle" value={form.short} onChange={set("short")} maxLength={5} hint="3 à 5 lettres, par exemple RCA." />
         <Field className={editing ? "sm:col-span-2" : ""} label="Email de connexion" type="email" value={form.email} onChange={set("email")} error={errors.email} />

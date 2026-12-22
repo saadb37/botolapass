@@ -4,6 +4,7 @@ import { table, tableWrap, td, th, num } from "../../components/admin/tableStyle
 import { fmtDateTime, fmtInt, fmtMAD } from "../../lib/format";
 import { useFetch } from "../../lib/useFetch";
 import { useSpace } from "../../lib/space";
+import TeamCrest from "../../components/TeamCrest";
 
 const LIMIT = 20;
 const FILTERS = [["", "Toutes"], ["PENDING", "En attente"], ["CONFIRMED", "Confirmées"], ["CANCELLED", "Annulées"], ["EXPIRED", "Expirées"], ["FAILED", "Échec"]];
@@ -33,7 +34,7 @@ export default function Orders() {
     <>
       <PageHeader title="Commandes" subtitle={isClub ? "Les réservations faites pour tes matchs et l'état de leur paiement CTM." : "Toutes les réservations des supporters et l'état de leur paiement CTM."} />
       <div className="mb-5 flex flex-wrap items-end gap-4">
-        <Field className="w-full sm:w-80" label="Rechercher" type="search" placeholder="Nom, email, téléphone ou référence" value={input} onChange={(e) => setInput(e.target.value)} />
+        <Field className="w-full sm:w-80" label="Rechercher" type="search" placeholder={isClub ? "Nom, email, téléphone ou référence" : "Référence de paiement ou équipe"} value={input} onChange={(e) => setInput(e.target.value)} />
         <Segmented label="Statut" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={FILTERS.map(([value, label]) => ({ value, label }))} />
       </div>
 
@@ -45,14 +46,18 @@ export default function Orders() {
           <table className={table}>
             <caption className="sr-only">Commandes</caption>
             <thead><tr>
-              <th className={th} scope="col">Date</th><th className={th} scope="col">Client</th><th className={th} scope="col">Match</th><th className={th} scope="col">Zone</th>
+              <th className={th} scope="col">Date</th><th className={th} scope="col">{isClub ? "Client" : "Club"}</th><th className={th} scope="col">Match</th><th className={th} scope="col">Zone</th>
               <th className={`${th} ${num}`} scope="col">Total</th><th className={th} scope="col">Paiement</th><th className={th} scope="col">Statut</th>
             </tr></thead>
             <tbody>
               {data.map((o) => (
                 <tr key={o._id}>
                   <td className={`${td} whitespace-nowrap`}>{fmtDateTime(o.createdAt)}</td>
-                  <td className={td}><p className="font-semibold">{o.user?.name || "Compte supprimé"}</p><p className="text-sm text-muted">{o.user?.email}</p></td>
+                  {isClub ? (
+                    <td className={td}><p className="font-semibold">{o.user?.name || "Compte supprimé"}</p><p className="text-sm text-muted">{o.user?.email}</p></td>
+                  ) : (
+                    <td className={td}><span className="inline-flex items-center gap-2 font-semibold"><TeamCrest name={o.match?.homeTeam || "-"} size={22} />{o.match?.homeTeam}</span></td>
+                  )}
                   <td className={td}>{o.match?.homeTeam} contre {o.match?.awayTeam}</td>
                   <td className={`${td} whitespace-nowrap`}>{o.zone?.name} × {o.quantity}</td>
                   <td className={`${td} ${num} font-semibold`}>{fmtMAD(o.totalMAD)}</td>

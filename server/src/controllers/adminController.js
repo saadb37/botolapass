@@ -3,7 +3,6 @@ const Match = require("../models/Match");
 const Zone = require("../models/Zone");
 const Order = require("../models/Order");
 const Payment = require("../models/Payment");
-const Ticket = require("../models/Ticket");
 const User = require("../models/User");
 const { expireOldPendingOrders } = require("../services/stock");
 const stats = require("../services/statsService");
@@ -157,13 +156,16 @@ exports.listOrders = async (req, res, next) => {
     if (status) filter.status = status;
     if (search && String(search).trim()) {
       const re = new RegExp(stats.escapeRegex(String(search).trim()), "i");
-      const [users, payments] = await Promise.all([
-        User.find({ $or: [{ name: re }, { email: re }, { phone: re }] }).select("_id").lean(),
+      const [users, payments, matches] = await Promise.all([
+        // Only a club can search its customers; the super-admin never sees them.
+        req.clubId ? User.find({ $or: [{ name: re }, { email: re }, { phone: re }] }).select("_id").lean() : [],
         Payment.find({ reference: re }).select("order").lean(),
+        Match.find({ ...(req.clubId ? { club: req.clubId } : {}), $or: [{ homeTeam: re }, { awayTeam: re }] }).select("_id").lean(),
       ]);
       filter.$or = [
         { user: { $in: users.map((u) => u._id) } },
         { _id: { $in: payments.map((p) => p.order) } },
+        { match: { $in: matches.map((m) => m._id) } },
       ];
     }
     const [total, orders] = await Promise.all([
@@ -172,56 +174,7 @@ exports.listOrders = async (req, res, next) => {
         .populateOrders(Order.find(filter).sort({ createdAt: -1, _id: -1 }).skip((page - 1) * limit).limit(limit))
         .lean(),
     ]);
-    res.json({ success: true, data: await stats.formatAdminOrders(orders), page, limit, total });
-  } catch (err) {
-    next(err);
-  }
-};
-
-// ---------- users ----------
-exports.listUsers = async (req, res, next) => {
-  try {
-    const { search } = req.query;
-    const filter = { role: "USER" };
-    if (search && String(search).trim()) {
-      const re = new RegExp(stats.escapeRegex(String(search).trim()), "i");
-      filter.$or = [{ name: re }, { email: re }, { phone: re }, { cin: re }];
-    }
-    const users = await User.find(filter).select("-password").sort({ createdAt: -1 }).lean();
-    const ids = users.map((u) => u._id);
-    const [orderCounts, ticketCounts] = await Promise.all([
-      Order.aggregate([{ $match: { user: { $in: ids } } }, { $group: { _id: "$user", n: { $sum: 1 } } }]),
-      Ticket.aggregate([{ $match: { user: { $in: ids } } }, { $group: { _id: "$user", n: { $sum: 1 } } }]),
-    ]);
-    const oc = new Map(orderCounts.map((r) => [String(r._id), r.n]));
-    const tc = new Map(ticketCounts.map((r) => [String(r._id), r.n]));
-    const data = users.map((u) => ({
-      _id: u._id,
-      name: u.name,
-      email: u.email,
-      phone: u.phone,
-      cin: u.cin,
-      role: u.role,
-      isActive: u.isActive !== false,
-      createdAt: u.createdAt,
-      ordersCount: oc.get(String(u._id)) || 0,
-      ticketsCount: tc.get(String(u._id)) || 0,
-    }));
-    res.json({ success: true, data });
-  } catch (err) {
-    next(err);
-  }
-};
-
-exports.setUserStatus = async (req, res, next) => {
-  try {
-    requireId(req.params.id, "User");
-    const { isActive } = req.body || {};
-    if (typeof isActive !== "boolean") throw httpError(400, "isActive must be a boolean");
-    if (String(req.user._id) === String(req.params.id)) throw httpError(400, "You cannot change your own status");
-    const user = await User.findByIdAndUpdate(req.params.id, { $set: { isActive } }, { new: true }).select("-password").lean();
-    if (!user) throw httpError(404, "User not found");
-    res.json({ success: true, data: user });
+    res.json({ success: true, data: await stats.formatAdminOrders(orders, { anonymous: !req.clubId }), page, limit, total });
   } catch (err) {
     next(err);
   }

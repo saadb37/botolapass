@@ -23,7 +23,6 @@ import Clubs from "./pages/admin/Clubs";
 import ClubStadium from "./pages/club/Stadium";
 import Customers from "./pages/club/Customers";
 import Orders from "./pages/admin/Orders";
-import Users from "./pages/admin/Users";
 
 export default function App() {
   return (
@@ -53,7 +52,6 @@ export default function App() {
                 <Route path="matches" element={<AdminMatches />} />
                 <Route path="clubs" element={<Clubs />} />
                 <Route path="orders" element={<Orders />} />
-                <Route path="users" element={<Users />} />
                 <Route path="*" element={<Navigate to="/admin" replace />} />
               </Route>
             </Route>

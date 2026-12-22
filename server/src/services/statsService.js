@@ -34,7 +34,7 @@ async function getSalesByMatch(matchIds) {
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
 
 // Admin order item shape. `orders` must have user/match/zone populated.
-async function formatAdminOrders(orders) {
+async function formatAdminOrders(orders, { anonymous = false } = {}) {
   const payments = await Payment.find({ order: { $in: orders.map((o) => o._id) } }).lean();
   const byOrder = new Map(payments.map((p) => [String(p.order), p]));
   return orders.map((o) => {
@@ -47,7 +47,10 @@ async function formatAdminOrders(orders) {
       totalMAD: o.totalMAD,
       createdAt: o.createdAt,
       expiresAt: o.expiresAt,
-      user: o.user
+      // The super-admin sees sales, not supporters: identities are only for the club that sold the ticket.
+      user: anonymous
+        ? null
+        : o.user
         ? { _id: o.user._id, name: o.user.name, email: o.user.email, phone: o.user.phone }
         : null,
       match: o.match
@@ -82,7 +85,6 @@ async function orderScope(clubId) {
 
 // clubId set: numbers for that club only. Without it: the whole platform.
 async function getStats({ clubId } = {}) {
-  const User = require("../models/User");
   const { expireOldPendingOrders } = require("./stock");
   await expireOldPendingOrders();
 
@@ -99,7 +101,7 @@ async function getStats({ clubId } = {}) {
     ]),
     Order.aggregate([{ $match: scope }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
     Match.find({ ...matchScope, kickoffAt: { $gte: now }, status: { $in: ["SCHEDULED", "OPEN"] } }).lean(),
-    clubId ? Order.distinct("user", scope).then((u) => u.length) : User.countDocuments({ role: "USER" }),
+    clubId ? Order.distinct("user", scope).then((u) => u.length) : Promise.resolve(0),
     Order.aggregate([
       { $match: { status: "CONFIRMED", createdAt: { $gte: start }, ...scope } },
       {
@@ -155,20 +157,54 @@ async function getStats({ clubId } = {}) {
     salesByDay.push({ date, tickets: d ? d.tickets : 0, revenueMAD: d ? d.revenueMAD : 0 });
   }
 
+  // Super-admin only: the same figures, grouped club by club.
   let byClub;
   if (!clubId) {
     const Club = require("../models/Club");
-    const [clubs, ms, allSales] = await Promise.all([Club.find({}).lean(), Match.find({}).select("club").lean(), getSalesByMatch()]);
-    const per = new Map(clubs.map((c) => [String(c._id), { _id: c._id, name: c.name, short: c.short, sold: 0, revenueMAD: 0 }]));
-    for (const m of ms) {
-      const row = m.club && per.get(String(m.club));
-      const sale = allSales.get(String(m._id));
-      if (row && sale) {
+    const [clubs, ms, allSales, orderRows, dailyByMatch] = await Promise.all([
+      Club.find({}).lean(),
+      Match.find({}).select("club").lean(),
+      getSalesByMatch(),
+      Order.aggregate([{ $group: { _id: { match: "$match", status: "$status" }, n: { $sum: 1 } } }]),
+      Order.aggregate([
+        { $match: { status: "CONFIRMED", createdAt: { $gte: start } } },
+        { $group: { _id: { match: "$match", day: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } } }, tickets: { $sum: "$quantity" } } },
+      ]),
+    ]);
+    const clubOfMatch = new Map(ms.map((m) => [String(m._id), String(m.club)]));
+    const days = salesByDay.map((d) => d.date);
+    const per = new Map(
+      clubs.map((c) => [String(c._id), { _id: c._id, name: c.name, short: c.short, logo: c.logo || null, isActive: c.isActive !== false, matchesCount: 0, upcomingMatches: 0, ordersCount: 0, confirmedOrders: 0, sold: 0, revenueMAD: 0, fillRate: 0, trend: days.map(() => 0), _upSold: 0, _upCap: 0 }])
+    );
+    for (const m of ms) if (per.get(String(m.club))) per.get(String(m.club)).matchesCount++;
+    for (const [mid, sale] of allSales) {
+      const row = per.get(clubOfMatch.get(mid));
+      if (row) {
         row.sold += sale.sold;
         row.revenueMAD += sale.revenueMAD;
       }
     }
-    byClub = [...per.values()].sort((a, b) => b.revenueMAD - a.revenueMAD);
+    for (const r of orderRows) {
+      const row = per.get(clubOfMatch.get(String(r._id.match)));
+      if (!row) continue;
+      row.ordersCount += r.n;
+      if (r._id.status === "CONFIRMED") row.confirmedOrders += r.n;
+    }
+    for (const r of dailyByMatch) {
+      const row = per.get(clubOfMatch.get(String(r._id.match)));
+      const k = days.indexOf(r._id.day);
+      if (row && k >= 0) row.trend[k] += r.tickets;
+    }
+    for (const r of rows) {
+      const row = per.get(clubOfMatch.get(String(r._id)));
+      if (!row) continue;
+      row.upcomingMatches++;
+      row._upSold += r.sold;
+      row._upCap += r.capacity;
+    }
+    byClub = [...per.values()]
+      .map(({ _upSold, _upCap, ...c }) => ({ ...c, fillRate: pct(_upSold, _upCap) }))
+      .sort((a, b) => b.revenueMAD - a.revenueMAD);
   }
 
   return {
@@ -178,11 +214,11 @@ async function getStats({ clubId } = {}) {
     ordersTotal,
     ordersByStatus,
     upcomingMatches: upcoming.length,
-    usersCount,
+    usersCount: clubId ? usersCount : undefined, // the federation never sees supporter counts or identities
     fillRate: pct(sold, cap),
     salesByDay,
     topMatches,
-    recentOrders: await formatAdminOrders(recent),
+    recentOrders: await formatAdminOrders(recent, { anonymous: !clubId }),
   };
 }
 
