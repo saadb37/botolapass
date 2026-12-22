@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { Button, ErrorNote, Field } from "../../components/ui";
 import { errMsg } from "../../lib/api";
 import AuthShell from "./AuthShell";
+import { homeFor } from "../../routes/guards";
 
 export default function Login() {
   const { login } = useAuth();
@@ -24,7 +25,7 @@ export default function Login() {
     setError("");
     try {
       const user = await login(form.identifier.trim(), form.password);
-      navigate(from || (user.role === "ADMIN" ? "/admin" : "/"), { replace: true });
+      navigate(from || homeFor(user), { replace: true });
     } catch (err) {
       setError(errMsg(err, "Connexion impossible. Réessaie."));
     } finally {

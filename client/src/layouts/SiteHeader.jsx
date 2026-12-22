@@ -63,6 +63,11 @@ function AccountMenu({ user, onLogout }) {
               <Icon name="dashboard" size={18} /> Espace administrateur
             </Link>
           )}
+          {user.role === "CLUB" && (
+            <Link role="menuitem" to="/club" className={item} onClick={() => setOpen(false)}>
+              <Icon name="dashboard" size={18} /> Espace club
+            </Link>
+          )}
           <button role="menuitem" type="button" className={cx(item, "border-t border-line text-red-300")} onClick={onLogout}>
             <Icon name="logout" size={18} /> Se déconnecter
           </button>
@@ -160,6 +165,11 @@ export default function SiteHeader() {
                 {user.role === "ADMIN" && (
                   <NavLink to="/admin" className="py-3 text-lg font-semibold text-white">
                     Espace administrateur
+                  </NavLink>
+                )}
+                {user.role === "CLUB" && (
+                  <NavLink to="/club" className="py-3 text-lg font-semibold text-white">
+                    Espace club
                   </NavLink>
                 )}
               </>

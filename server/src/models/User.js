@@ -7,7 +7,8 @@ const userSchema = new mongoose.Schema(
     phone: { type: String, required: true, unique: true, trim: true },
     cin: { type: String, required: true, unique: true, trim: true, uppercase: true },
     password: { type: String, required: true, minlength: 6 },
-    role: { type: String, enum: ["USER", "ADMIN"], default: "USER" },
+    role: { type: String, enum: ["USER", "ADMIN", "CLUB"], default: "USER" },
+    club: { type: mongoose.Schema.Types.ObjectId, ref: "Club", index: true }, // set for role CLUB
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

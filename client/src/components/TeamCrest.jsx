@@ -1,29 +1,17 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { teamInfo } from "../lib/teams";
+import { normName, useClubLogos } from "../lib/clubLogos";
 
 const SHIELD = "M20 1.5 37.5 7v15.5c0 11-7.8 19-17.5 22C10.3 41.500 2.500 33.500 2.500 22.500V7z";
 
-export default function TeamCrest({ name, size = 40, className, style }) {
+export default function TeamCrest({ name, size = 40, className, logo }) {
+  const { logos } = useClubLogos();
   const t = teamInfo(name);
-  const [missing, setMissing] = useState(null);
-  const uid = useId();
-  const id = `crest-${uid.replace(/:/g, "")}`;
-
-  if (t.logo && missing !== t.logo) {
-    return (
-      <img
-        src={t.logo}
-        alt={`Blason de ${name}`}
-        width={size}
-        height={size}
-        style={{ width: size, height: size, objectFit: "contain", ...style }}
-        className={className}
-        loading="lazy"
-        onError={() => setMissing(t.logo)}
-      />
-    );
+  const id = useId().replace(/:/g, "");
+  const src = logo ?? logos[normName(name)];
+  if (src) {
+    return <img src={src} alt={`Logo de ${name}`} width={size} height={size * 1.15} style={{ width: size, height: size * 1.15 }} className={`object-contain ${className || ""}`} draggable="false" />;
   }
-
   const fs = t.short.length >= 4 ? 11 : t.short.length === 3 ? 13.5 : 17;
   return (
     <svg
@@ -33,7 +21,6 @@ export default function TeamCrest({ name, size = 40, className, style }) {
       role="img"
       aria-label={`Blason de ${name}`}
       className={className}
-      style={style}
     >
       <defs>
         <clipPath id={id}>

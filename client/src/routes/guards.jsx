@@ -20,12 +20,18 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Signed-in ADMIN only. */
-export function RequireAdmin() {
-  const { user, loading, isAdmin } = useAuth();
+export const homeFor = (user) => (user?.role === "ADMIN" ? "/admin" : user?.role === "CLUB" ? "/club" : "/");
+
+function RequireRole({ role }) {
+  const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <Splash />;
   if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
-  if (!isAdmin) return <Navigate to="/" replace />;
+  if (user.role !== role) return <Navigate to={homeFor(user)} replace />;
   return <Outlet />;
 }
+
+/** Signed-in super-admin only. */
+export const RequireAdmin = () => <RequireRole role="ADMIN" />;
+/** Signed-in club account only. */
+export const RequireClub = () => <RequireRole role="CLUB" />;

@@ -29,6 +29,9 @@ export default function SiteFooter() {
           </p>
         </div>
       </div>
+      <div className="border-t border-white/10 px-4 py-5 text-center text-sm text-white/60">
+        BotolaPass, développé par Saad Badar avec React, Express et MongoDB.
+      </div>
     </footer>
   );
 }
