@@ -1,4 +1,6 @@
 require("dotenv").config();
+const fs = require("fs");
+const path = require("path");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const connectDB = require("../config/db");
@@ -45,6 +47,10 @@ const CLUBS = [
 
 const BOTOLA = "Botola Pro Inwi";
 const COUPE = "Coupe du Trône";
+
+// Official crest stored locally as a data URL (accepted by utils/logo.js).
+const logoOf = (key) =>
+  `data:image/png;base64,${fs.readFileSync(path.join(__dirname, "logos", `${key}.png`)).toString("base64")}`;
 
 // local Morocco time (UTC+1) for a day offset from now
 function at(dayOffset, hour, minute = 0) {
@@ -112,7 +118,7 @@ async function run() {
       { stadium: st._id, name: "Sud", priceMAD: def.side, capacity: def.capSide, gate: "S1" },
       { stadium: st._id, name: "Centrale", priceMAD: def.centre, capacity: def.capCentre, gate: "C1" },
     ]);
-    C[def.key] = await Club.create({ name: def.name, short: def.short, stadium: st._id });
+    C[def.key] = await Club.create({ name: def.name, short: def.short, stadium: st._id, logo: logoOf(def.key) });
     clubDocs.push(C[def.key]);
   }
   await User.create(
@@ -137,22 +143,22 @@ async function run() {
     const club = C[def.key];
     return { competition, homeTeam, awayTeam, kickoffAt, club: club._id, stadium: club.stadium, status, minPriceMAD: minPrice(def.key), _key: def.key };
   };
+  // Exactly 10 matches between the 10 clubs; each club hosts one at its own stadium.
   const defs = [
-    M(BOTOLA, "Raja CA", "Wydad AC", at(-3, 20), "FINISHED"),
-    M(BOTOLA, "AS FAR", "FUS Rabat", new Date(now + 3 * HOUR), "OPEN"),
-    M(BOTOLA, "Wydad AC", "RS Berkane", new Date(now + 30 * HOUR), "OPEN"),
-    M(BOTOLA, "IR Tanger", "Moghreb Tétouan", at(4, 18, 30), "OPEN"),
-    M(COUPE, "Raja CA", "AS FAR", at(6, 20), "OPEN"),
-    M(BOTOLA, "OC Safi", "Hassania Agadir", at(8, 16), "OPEN"),
-    M(BOTOLA, "MAS Fès", "Difaâ El Jadidi", at(11, 18, 30), "SCHEDULED"),
-    M(BOTOLA, "Hassania Agadir", "Olympique Dcheira", at(14, 16), "SCHEDULED"),
-    M(COUPE, "RS Berkane", "Wydad AC", at(18, 20), "SCHEDULED"),
-    M(BOTOLA, "FUS Rabat", "Renaissance Zemamra", at(21, 18, 30), "SCHEDULED"),
-    M(BOTOLA, "Moghreb Tétouan", "Raja CA", at(25, 20), "SCHEDULED"),
+    M(BOTOLA, "Raja CA", "Wydad AC", new Date(now + 3 * HOUR), "OPEN"),
+    M(BOTOLA, "AS FAR", "FUS Rabat", new Date(now + 30 * HOUR), "OPEN"),
+    M(BOTOLA, "Wydad AC", "RS Berkane", at(3, 20), "OPEN"),
+    M(BOTOLA, "IR Tanger", "Moghreb Tétouan", at(5, 18, 30), "OPEN"),
+    M(BOTOLA, "OC Safi", "Hassania Agadir", at(7, 16), "OPEN"),
+    M(COUPE, "MAS Fès", "Raja CA", at(9, 20), "OPEN"),
+    M(BOTOLA, "Hassania Agadir", "AS FAR", at(12, 16), "SCHEDULED"),
+    M(COUPE, "RS Berkane", "Wydad AC", at(15, 20), "SCHEDULED"),
+    M(BOTOLA, "FUS Rabat", "IR Tanger", at(18, 18, 30), "SCHEDULED"),
+    M(BOTOLA, "Moghreb Tétouan", "OC Safi", at(21, 20), "SCHEDULED"),
   ];
   const matches = await Match.create(defs.map(({ _key, ...d }) => d));
   matches.forEach((m, i) => (m._key = defs[i]._key));
-  const [mFinished, mSoon, mTomorrow] = matches;
+  const [mSoon, mTomorrow, mThird] = matches;
 
   // ---- orders / payments / tickets
   const orders = [];
@@ -199,7 +205,7 @@ async function run() {
   // guaranteed demo tickets for yassine
   addOrder({ user: yassine, match: mSoon, zone: zoneOf(mSoon, "Centrale"), quantity: 2, status: "CONFIRMED", createdAt: new Date(now - 2 * DAY) });
   addOrder({ user: yassine, match: mTomorrow, zone: zoneOf(mTomorrow, "Nord"), quantity: 3, status: "CONFIRMED", createdAt: new Date(now - 1 * DAY - 3 * HOUR) });
-  addOrder({ user: yassine, match: mFinished, zone: zoneOf(mFinished, "Sud"), quantity: 1, status: "CONFIRMED", createdAt: new Date(now - 6 * DAY) });
+  addOrder({ user: yassine, match: mThird, zone: zoneOf(mThird, "Sud"), quantity: 1, status: "CONFIRMED", createdAt: new Date(now - 6 * DAY) });
 
   // ~60 confirmed orders over the last 13 days (inside the 14-day stats window)
   const weights = matches.map((m, i) => (i <= 2 ? 4 : i <= 5 ? 3 : 1));
