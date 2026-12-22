@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useId, useRef } from "react";
 import { Link } from "react-router-dom";
 import Icon from "./Icon";
@@ -284,7 +285,7 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
     const onKey = (e) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
-    panel.current?.focus();
+    panel.current?.focus({ preventScroll: true });
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
@@ -293,9 +294,12 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-      <div className="absolute inset-0 bg-navy-950/80 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+  // Portal to <body>: an animated page container would otherwise trap the modal below the sticky headers.
+  return createPortal(
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain">
+      <div className="fixed inset-0 bg-navy-950/80 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      {/* The whole overlay scrolls, so on a short window the title and first fields stay reachable. */}
+      <div className="relative flex min-h-full items-end justify-center sm:items-center sm:p-6">
       <div
         ref={panel}
         tabIndex={-1}
@@ -303,7 +307,7 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
         aria-modal="true"
         aria-label={title}
         className={cx(
-          "pop-in relative flex max-h-[92vh] w-full flex-col rounded-t-xl border border-line bg-navy-700 shadow-lift focus:outline-none sm:rounded-xl",
+          "pop-in relative flex w-full flex-col rounded-t-xl border border-line bg-navy-700 shadow-lift focus:outline-none sm:rounded-xl",
           wide ? "sm:max-w-2xl" : "sm:max-w-lg"
         )}
       >
@@ -313,10 +317,12 @@ export function Modal({ open, onClose, title, children, footer, wide = false }) 
             <Icon name="x" size={20} />
           </button>
         </div>
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="px-6 py-5">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-3 border-t border-line bg-navy-800 px-6 py-4">{footer}</div>}
       </div>
-    </div>
+      </div>
+    </div>,
+    document.body
   );
 }
 
