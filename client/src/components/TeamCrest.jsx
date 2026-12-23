@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { teamInfo } from "../lib/teams";
-import { normName, useClubLogos } from "../lib/clubLogos";
+import { BUILTIN_LOGOS, normName, useClubLogos } from "../lib/clubLogos";
 
 const SHIELD = "M20 1.5 37.5 7v15.5c0 11-7.8 19-17.5 22C10.3 41.500 2.500 33.500 2.500 22.500V7z";
 
@@ -8,7 +8,8 @@ export default function TeamCrest({ name, size = 40, className, logo }) {
   const { logos } = useClubLogos();
   const t = teamInfo(name);
   const id = useId().replace(/:/g, "");
-  const src = logo ?? logos[normName(name)];
+  const key = normName(name);
+  const src = logo || logos[key] || BUILTIN_LOGOS[key];
   if (src) {
     return <img src={src} alt={`Logo de ${name}`} width={size} height={size * 1.15} style={{ width: size, height: size * 1.15 }} className={`object-contain ${className || ""}`} draggable="false" />;
   }
